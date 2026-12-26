@@ -1,23 +1,26 @@
 
 /**
  * PMD_JOB_APPLICATION_ASSISTANT
- * CV MATCHER ENGINE — VERSION 1.4.0
+ * VERSION 1.4.1
  *
- * Evidence-based CV matching
- * Mandatory vs preferred requirements
- * Job responsibility comparison
- * CV recommendation with explanations
- * Manual final CV selection
+ * EVIDENCE-BASED CV MATCHING ENGINE
+ *
+ * 1. Mandatory vs preferred requirements
+ * 2. Actual CV experience comparison
+ * 3. Job responsibilities comparison
+ * 4. Education and experience assessment
+ * 5. CV track recommendations
+ * 6. Region-based CV alternatives
+ * 7. Manual final CV selection
  *
  * No AI API required.
- * No email sending.
  * No automatic CV selection.
+ * No email sending.
+ * No database writes.
  */
 
 (function () {
   'use strict';
-
-  document.addEventListener('DOMContentLoaded', initializeMatcher);
 
   // =====================================================
   // 1. CV DATABASE
@@ -62,60 +65,185 @@
 
 
   // =====================================================
-  // 2. EXPERIENCE EVIDENCE FROM ACTUAL CVS
+  // 2. JOB FAMILY DEFINITIONS
+  // =====================================================
+
+  const TRACKS = {
+
+    DATA_ANALYST: {
+      label: 'Data Analyst / Data & Reporting',
+
+      titles: [
+        /\bdata analyst\b/i,
+        /\bdata analytics?\b/i,
+        /\bbusiness intelligence\b/i,
+        /\breporting analyst\b/i,
+        /\bdata management\b/i
+      ],
+
+      signals: [
+        'data analysis',
+        'data analytics',
+        'data cleaning',
+        'data validation',
+        'forecasting',
+        'moving average',
+        'looker studio',
+        'data visualization',
+        'data reporting',
+        'pivot table',
+        'xlookup',
+        'vlookup'
+      ],
+
+      cvIds: ['CV01']
+    },
+
+    ADMINISTRATION: {
+      label: 'Administration / Document Management',
+
+      titles: [
+        /\badministration officer\b/i,
+        /\badministrative officer\b/i,
+        /\badmin(istration)? staff\b/i,
+        /\boffice administrator\b/i,
+        /\bdocument controller\b/i,
+        /\bdocument control\b/i,
+        /\brecords management\b/i
+      ],
+
+      signals: [
+        'administrative support',
+        'administration',
+        'documentation',
+        'document management',
+        'digital archive',
+        'filing',
+        'records management',
+        'document classification',
+        'database administration',
+        'procurement documentation',
+        'inventory records',
+        'data verification',
+        'sop',
+        'workflow',
+        'wms',
+        'goods receipt',
+        'quality control',
+        'stock movement'
+      ],
+
+      cvIds: ['CV02', 'CV03']
+    },
+
+    GENERAL_AFFAIRS: {
+      label: 'General Affairs / Facility Management',
+
+      titles: [
+        /\bgeneral affairs?\b/i,
+        /\bga administrator\b/i,
+        /\bga officer\b/i,
+        /\bfacility management\b/i,
+        /\bfacilities officer\b/i,
+        /\basset management\b/i,
+        /\boffice operations\b/i,
+        /\bworkplace operations\b/i
+      ],
+
+      signals: [
+        'facility management',
+        'asset management',
+        'space planning',
+        'space utilization',
+        'preventive maintenance',
+        'corrective maintenance',
+        'budget control',
+        'vendor management',
+        'inventory',
+        'warehouse',
+        'procurement',
+        'event logistics',
+        'event management',
+        'meeting room reservation',
+        'workplace safety',
+        'k3',
+        'apar',
+        'office attendants',
+        'driver coordination'
+      ],
+
+      cvIds: ['CV04', 'CV05']
+    }
+
+  };
+
+
+  // =====================================================
+  // 3. VERIFIED EXPERIENCE PROFILE
   // =====================================================
 
   const EXPERIENCE = {
 
     DATA_ANALYST: [
+
       {
-        key: 'data_analysis',
-        label: 'Data analysis',
+        key: 'analysis',
+        label: 'Data analysis and processing',
+
         terms: [
           'data analysis',
           'data analytics',
           'data processing',
+          'data cleaning',
           'analyzing historical data',
           'analyze historical data'
         ],
+
+        status: 'direct',
+
         evidence:
-          'Analyzed historical office-supply usage data, cleaned and consolidated records, and prepared operational reporting.',
-        status: 'direct'
+          'Analyzed historical office-supply usage data, cleaned and consolidated records, and prepared operational reports.'
       },
 
       {
-        key: 'data_cleaning',
-        label: 'Data cleaning and validation',
+        key: 'validation',
+        label: 'Data validation and verification',
+
         terms: [
-          'data cleaning',
           'data validation',
           'data verification',
           'vlookup',
           'xlookup',
           'data matching'
         ],
+
+        status: 'direct',
+
         evidence:
-          'Used VLOOKUP and data-matching logic to verify records before migration. Lists VLOOKUP, XLOOKUP, Data Validation and Conditional Formatting.',
-        status: 'direct'
+          'Used VLOOKUP and structured data matching to verify records before migration; lists VLOOKUP, XLOOKUP, Data Validation and Conditional Formatting.'
       },
 
       {
         key: 'forecasting',
         label: 'Forecasting',
+
         terms: [
           'forecasting',
           'forecast',
           'moving average',
           'time series'
         ],
+
+        status: 'direct',
+
         evidence:
-          'Applied a 12-month moving average to forecast office-supply requirements for 2026.',
-        status: 'direct'
+          'Applied a 12-month moving average to forecast office-supply requirements for 2026.'
       },
 
       {
         key: 'reporting',
-        label: 'Reporting and dashboard',
+        label: 'Reporting and dashboards',
+
         terms: [
           'reporting',
           'dashboard',
@@ -123,59 +251,56 @@
           'data visualization',
           'business intelligence'
         ],
+
+        status: 'direct',
+
         evidence:
-          'Developed Looker Studio dashboards for procurement monitoring and repository progress reporting.',
-        status: 'direct'
+          'Developed Looker Studio dashboards for procurement monitoring and repository progress reporting.'
       },
 
       {
         key: 'database',
         label: 'Database management',
+
         terms: [
           'database',
           'database administration',
           'database management',
           'data repository'
         ],
+
+        status: 'direct',
+
         evidence:
-          'Maintained procurement and vendor databases and developed operational databases.',
-        status: 'direct'
+          'Maintained procurement/vendor databases and operational data repositories.'
       },
 
       {
-        key: 'spreadsheet',
+        key: 'excel',
         label: 'Microsoft Excel and Google Sheets',
+
         terms: [
           'excel',
           'microsoft office',
           'google sheets',
-          'pivot table',
-          'spreadsheet'
+          'pivot table'
         ],
-        evidence:
-          'Lists Microsoft Excel, Google Sheets, Pivot Tables, VLOOKUP, XLOOKUP and Conditional Formatting.',
-        status: 'direct'
-      },
 
-      {
-        key: 'automation',
-        label: 'Google Apps Script',
-        terms: [
-          'google apps script',
-          'apps script',
-          'workflow automation'
-        ],
+        status: 'direct',
+
         evidence:
-          'Developed an event-logistics dashboard using Google Apps Script.',
-        status: 'direct'
+          'Lists Excel, Google Sheets, Pivot Tables, VLOOKUP, XLOOKUP and Conditional Formatting.'
       }
+
     ],
 
 
     ADMINISTRATION: [
+
       {
         key: 'documents',
-        label: 'Document management and filing',
+        label: 'Document management and digital archiving',
+
         terms: [
           'document management',
           'documentation',
@@ -183,30 +308,37 @@
           'digital archiving',
           'filing',
           'records management',
-          'document classification'
+          'document classification',
+          'document retrieval'
         ],
+
+        status: 'direct',
+
         evidence:
-          'Managed more than 1,500 physical and digital documents. Developed a Document Management System and classification/search system that reduced retrieval time from approximately 10 minutes to under 1 minute.',
-        status: 'direct'
+          'Managed 1,500+ physical and digital documents. Developed a Document Management System and classification/search system that reduced retrieval time from approximately 10 minutes to under 1 minute.'
       },
 
       {
         key: 'database',
         label: 'Database administration',
+
         terms: [
           'database',
           'database administration',
           'database management',
           'repository'
         ],
+
+        status: 'direct',
+
         evidence:
-          'Maintained document repositories, procurement databases and vendor records.',
-        status: 'direct'
+          'Maintained document repositories, procurement databases and vendor records.'
       },
 
       {
         key: 'procurement',
         label: 'Procurement documentation',
+
         terms: [
           'procurement documentation',
           'procurement records',
@@ -214,14 +346,17 @@
           'vendor records',
           'goods receipt'
         ],
+
+        status: 'direct',
+
         evidence:
-          'Maintained procurement/vendor databases and goods-receiving records.',
-        status: 'direct'
+          'Maintained procurement/vendor databases and goods-receiving records.'
       },
 
       {
         key: 'inventory',
         label: 'Inventory and warehouse administration',
+
         terms: [
           'inventory',
           'warehouse',
@@ -230,57 +365,67 @@
           'quality control',
           'goods receipt'
         ],
+
+        status: 'direct',
+
         evidence:
-          'Managed receiving records, quality control, storage and stock movements using a Warehouse Management System.',
-        status: 'direct'
+          'Managed receiving records, QC, storage and stock movements using a Warehouse Management System.'
       },
 
       {
         key: 'sop',
         label: 'SOP and workflow documentation',
+
         terms: [
           'sop',
           'standard operating procedure',
           'workflow',
-          'document standards',
-          'work instruction'
+          'document standards'
         ],
+
+        status: 'direct',
+
         evidence:
-          'Contributed to divisional SOPs and workflows and developed document writing and formatting standards.',
-        status: 'direct'
+          'Contributed to SOPs and workflows and established document writing and formatting standards.'
       },
 
       {
-        key: 'data_validation',
+        key: 'validation',
         label: 'Data verification',
+
         terms: [
           'data validation',
           'data verification',
           'vlookup',
           'data matching'
         ],
+
+        status: 'direct',
+
         evidence:
-          'Used VLOOKUP and structured data matching to verify records before system migration.',
-        status: 'direct'
+          'Used VLOOKUP and data matching to verify records before system migration.'
       },
 
       {
         key: 'reporting',
-        label: 'Administrative reporting',
+        label: 'Operational reporting',
+
         terms: [
           'reporting',
           'dashboard',
-          'looker studio',
-          'operational reporting'
+          'looker studio'
         ],
+
+        status: 'direct',
+
         evidence:
-          'Prepared Looker Studio dashboards for procurement progress and repository monitoring.',
-        status: 'direct'
+          'Prepared Looker Studio dashboards for procurement progress and repository monitoring.'
       },
 
       {
-        key: 'spreadsheet',
+        key: 'excel',
         label: 'Microsoft Office and Excel',
+
         terms: [
           'excel',
           'microsoft office',
@@ -288,90 +433,130 @@
           'powerpoint',
           'google sheets'
         ],
+
+        status: 'direct',
+
         evidence:
-          'Lists Microsoft Office, Excel, Word, PowerPoint and Google Workspace.',
-        status: 'direct'
+          'Lists Microsoft Office, Excel, Word, PowerPoint and Google Workspace.'
       }
+
     ],
 
 
     GENERAL_AFFAIRS: [
+
       {
         key: 'facility',
         label: 'Facility management',
+
         terms: [
           'facility management',
           'facilities',
           'office facilities',
-          'building operations'
+          'building operations',
+          'general affairs operations',
+          'office operations'
         ],
+
+        status: 'direct',
+
         evidence:
-          'Managed office lockers, prayer room, warehouse and workspaces; coordinated facility operations.',
-        status: 'direct'
+          'Managed lockers, prayer room, warehouse and workspaces; coordinated facility operations and maintenance.'
       },
 
       {
         key: 'assets',
         label: 'Asset management',
+
         terms: [
           'asset management',
           'fixed assets',
           'vehicle assets',
           'office assets',
-          'asset register'
+          'asset records'
         ],
+
+        status: 'direct',
+
         evidence:
-          'Built six operational databases, including office and vehicle asset databases.',
-        status: 'direct'
+          'Built six operational databases, including office and vehicle asset databases; managed asset records.'
       },
 
       {
         key: 'budget',
-        label: 'Budget control',
+        label: 'Budget control and cost monitoring',
+
         terms: [
           'budget control',
           'budget management',
           'budget allocation',
-          'budget reallocation'
+          'budget reallocation',
+          'operational budgets',
+          'cost control'
         ],
+
+        status: 'direct',
+
         evidence:
-          'Performed monthly GA budget control, prioritized expenditures and coordinated budget reallocation.',
-        status: 'direct'
+          'Performed monthly GA budget control, prioritized expenditures and coordinated budget reallocation.'
       },
 
       {
         key: 'vendor',
         label: 'Vendor management',
+
         terms: [
           'vendor management',
           'vendor coordination',
           'supplier management',
-          'contractor'
+          'contractor management'
         ],
+
+        status: 'direct',
+
         evidence:
-          'Managed vendors and coordinated suppliers and technicians for office requirements and building maintenance.',
-        status: 'direct'
+          'Managed vendors and coordinated suppliers and technicians for office requirements and maintenance.'
+      },
+
+      {
+        key: 'procurement',
+        label: 'Procurement',
+
+        terms: [
+          'procurement',
+          'purchasing',
+          'sourcing'
+        ],
+
+        status: 'direct',
+
+        evidence:
+          'Handled procurement planning, receiving, QC, inventory and vendor records.'
       },
 
       {
         key: 'maintenance',
         label: 'Preventive and corrective maintenance',
+
         terms: [
           'preventive maintenance',
           'corrective maintenance',
           'maintenance',
-          'repair'
+          'repair',
+          'office maintenance'
         ],
+
+        status: 'direct',
+
         evidence:
-          'Coordinated preventive and corrective maintenance for AC units, fans, refrigerators, vehicles and office facilities.',
-        status: 'direct'
+          'Coordinated preventive and corrective maintenance for AC units, fans, refrigerators, vehicles and office facilities.'
       },
 
       {
         key: 'inventory',
-        label: 'Procurement and inventory',
+        label: 'Inventory and warehouse management',
+
         terms: [
-          'procurement',
           'inventory',
           'warehouse',
           'wms',
@@ -379,43 +564,105 @@
           'goods receipt',
           'quality control'
         ],
+
+        status: 'direct',
+
         evidence:
-          'Managed procurement planning, goods receiving, quality control, storage and stock movements using WMS.',
-        status: 'direct'
+          'Managed procurement planning, goods receipt, QC, storage and stock movements using WMS.'
       },
 
       {
         key: 'events',
         label: 'Events and logistics',
+
         terms: [
-          'logistics',
           'event logistics',
+          'logistics',
           'corporate events',
           'event management',
           'mover'
         ],
+
+        status: 'direct',
+
         evidence:
-          'Planned quarterly corporate events, mover activities, document handovers and external meetings.',
-        status: 'direct'
+          'Planned corporate events, mover activities, document handovers and external meetings.'
       },
 
       {
         key: 'meeting',
-        label: 'Meeting-room management',
+        label: 'Meeting-room and workspace management',
+
         terms: [
           'meeting room',
           'room reservation',
           'space utilization',
           'space planning'
         ],
+
+        status: 'direct',
+
         evidence:
-          'Developed a digital reservation system for five meeting rooms and managed shared workspaces.',
-        status: 'direct'
+          'Developed a digital reservation system for five meeting rooms and managed shared facilities.'
+      },
+
+      {
+        key: 'sop',
+        label: 'Policies, procedures and SOP',
+
+        terms: [
+          'sop',
+          'standard operating procedure',
+          'policies',
+          'procedures',
+          'workflow'
+        ],
+
+        status: 'direct',
+
+        evidence:
+          'Contributed to SOPs/workflows and developed document writing and formatting standards.'
+      },
+
+      {
+        key: 'team',
+        label: 'Team coordination and supervision',
+
+        terms: [
+          'team coordination',
+          'office attendants',
+          'driver coordination',
+          'supervision',
+          'team management'
+        ],
+
+        status: 'partial',
+
+        evidence:
+          'Coordinated daily activities and monitored three Office Attendants and two drivers. The CV does not establish a 2–3 year formal General Affairs Manager tenure.'
+      },
+
+      {
+        key: 'communication',
+        label: 'Communication and negotiation',
+
+        terms: [
+          'communication',
+          'negotiation',
+          'interpersonal skills',
+          'stakeholder coordination'
+        ],
+
+        status: 'partial',
+
+        evidence:
+          'Communication and negotiation are listed as skills; operational coordination with teams, vendors and stakeholders is also documented.'
       },
 
       {
         key: 'safety',
         label: 'Workplace safety',
+
         terms: [
           'workplace safety',
           'k3',
@@ -423,171 +670,209 @@
           'fire extinguisher',
           'occupational safety'
         ],
-        evidence:
-          'Prepared office safety procedures based on references studied and coordinated APAR placement. No formal safety certification is claimed.',
-        status: 'partial'
-      },
 
-      {
-        key: 'team',
-        label: 'Team coordination',
-        terms: [
-          'team coordination',
-          'supervision',
-          'office attendants',
-          'driver coordination'
-        ],
+        status: 'partial',
+
         evidence:
-          'Coordinated daily work and monitored three Office Attendants and two drivers.',
-        status: 'direct'
+          'Prepared office safety procedures based on references studied and coordinated APAR placement. No formal safety certification is claimed.'
       },
 
       {
         key: 'transport',
-        label: 'Transport and driver coordination',
+        label: 'Transport coordination',
+
         terms: [
           'transport supervisor',
           'hesc',
           'haulage',
           'fleet dispatch',
           'route planning',
-          'transport operations',
-          'driver'
+          'transport operations'
         ],
+
+        status: 'partial',
+
         evidence:
-          'Coordinated two drivers and managed vehicle assets, but the CV does not document HESC/haulage operations, dispatch or route planning.',
-        status: 'partial'
+          'Coordinated two drivers and managed vehicle assets, but HESC/haulage operations, dispatch and route planning are not documented.'
       }
+
     ]
+
   };
 
 
   // =====================================================
-  // 3. EDUCATION AND EXPERIENCE PROFILE
+  // 4. OTHER DOCUMENTED PROFILE INFORMATION
   // =====================================================
 
   const EDUCATION = {
-    qualification: 'Bachelor of Law (Sharia Economic Law)',
+    degree: 'Bachelor of Law (Sharia Economic Law)',
     institution: 'IAIN Syekh Nurjati Cirebon',
     period: '2016–2021',
     gpa: '3.28/4.00'
   };
 
   const EXPERIENCE_SUMMARY = {
+
     DATA_ANALYST:
-      'Documented data cleaning, data validation, procurement forecasting using a 12-month moving average and Looker Studio reporting. The CV does not show a dedicated Data Analyst job title.',
+      'The CV documents data cleaning, validation, procurement forecasting using a 12-month moving average and Looker Studio reporting. It does not establish a dedicated Data Analyst job title.',
 
     ADMINISTRATION:
-      'Digital Archive Staff from February 2023 to December 2024, Procurement & General Affairs Staff from January 2025 to June 2026, and General Affairs Officer from July to September 2026. These roles document substantial administrative, document and database responsibilities.',
+      'Digital Archive Staff (February 2023–December 2024), Procurement & General Affairs Staff (January 2025–June 2026), and General Affairs Officer (July–September 2026). These roles document substantial administration, records, database and procurement documentation responsibilities.',
 
     GENERAL_AFFAIRS:
-      'Procurement & General Affairs Staff from January 2025 to June 2026 and General Affairs Officer from July to September 2026. Approximately 21 months of explicitly titled GA / Procurement & GA experience.'
+      'Procurement & General Affairs Staff (January 2025–June 2026) and General Affairs Officer (July–September 2026). These roles provide approximately 21 months of explicitly titled GA / Procurement & GA experience.'
   };
 
 
   // =====================================================
-  // 4. JOB TRACK DETECTION
+  // 5. NORMALIZATION
   // =====================================================
 
-  const TITLE_PATTERNS = {
-    DATA_ANALYST: [
-      /\bdata analyst\b/i,
-      /\bdata analytics?\b/i,
-      /\bbusiness intelligence\b/i,
-      /\breporting analyst\b/i
-    ],
-
-    ADMINISTRATION: [
-      /\badministration officer\b/i,
-      /\badministrative officer\b/i,
-      /\badmin(istration)? staff\b/i,
-      /\boffice administrator\b/i,
-      /\bdocument controller\b/i,
-      /\bdocument control\b/i
-    ],
-
-    GENERAL_AFFAIRS: [
-      /\bgeneral affairs?\b/i,
-      /\bga officer\b/i,
-      /\bga administrator\b/i,
-      /\bfacility management\b/i,
-      /\basset management\b/i
-    ]
-  };
-
-
-  // =====================================================
-  // 5. REQUIREMENT CLASSIFICATION
-  // =====================================================
-
-  const HEADING_PATTERNS = {
-    must: /^(requirements?|qualifications?|who we(?:'|’)re looking for|kualifikasi|persyaratan|syarat|minimum qualifications?)/i,
-
-    preferred: /^(preferred qualifications?|preferred|nice to have|would be a plus|an advantage|nilai tambah|diutamakan|lebih disukai)/i,
-
-    duty: /^(job description|responsibilities|what you(?:'|’)ll do|what you(?:'|’)ll work on|key responsibilities|tanggung jawab|uraian pekerjaan|deskripsi pekerjaan)/i,
-
-    apply: /^(how to apply|apply now|cara melamar|send your|application process|selection process)/i
-  };
-
-  function cleanLine(line) {
-    return line
-      .replace(/^\s*(?:[•●▪◦‣*-]|\d+[.)])\s*/, '')
+  function normalize(text) {
+    return String(text || '')
+      .toLowerCase()
+      .replace(/[’‘]/g, "'")
+      .replace(/[–—]/g, '-')
+      .replace(/\s+/g, ' ')
       .trim();
   }
 
-  function parseRequirements(text) {
+  function showToast(message) {
+    const toast = document.getElementById('toast');
+
+    if (!toast) return;
+
+    toast.textContent = message;
+    toast.classList.add('show');
+
+    clearTimeout(showToast.timer);
+
+    showToast.timer = setTimeout(() => {
+      toast.classList.remove('show');
+    }, 3500);
+  }
+
+  function addText(parent, tag, text, className) {
+    const element = document.createElement(tag);
+
+    element.textContent = String(text || '');
+
+    if (className) {
+      element.className = className;
+    }
+
+    parent.appendChild(element);
+
+    return element;
+  }
+
+
+  // =====================================================
+  // 6. REQUIREMENT SECTION PARSING
+  // =====================================================
+
+  function prepareLines(text) {
+    return String(text || '')
+      .replace(/\r\n?/g, '\n')
+
+      // Split common section headings even when OCR places
+      // the heading and text on the same line.
+      .replace(
+        /\b(Job Responsibilities|Responsibilities|Key Responsibilities|Requirements|Qualifications|Preferred Qualifications|Who We're Looking For|What We're Looking For|How to Apply|Interested)\s*:/gi,
+        '\n$1:\n'
+      )
+
+      // Split bullets and common OCR separators.
+      .replace(/[•●▪◦‣]/g, '\n')
+      .replace(/\s+[|]\s+/g, '\n')
+      .replace(/\n\s*[-–—]\s*/g, '\n')
+
+      .split(/\n+/)
+      .map(line =>
+        line
+          .replace(/^[^A-Za-z0-9]+/, '')
+          .replace(/^\s*[-–—•●▪◦]+\s*/, '')
+          .trim()
+      )
+      .filter(Boolean);
+  }
+
+
+  function detectHeading(line) {
+    const clean = line
+      .replace(/[:：]+$/g, '')
+      .trim();
+
+    if (
+      /^(job responsibilities|responsibilities|key responsibilities|what you'll do|what you will do|what you'll work on|tanggung jawab|uraian pekerjaan|deskripsi pekerjaan|your role)$/i.test(clean)
+    ) {
+      return 'duties';
+    }
+
+    if (
+      /^(preferred qualifications|preferred|nice to have|would be a plus|an advantage|nilai tambah|diutamakan|lebih disukai)$/i.test(clean)
+    ) {
+      return 'preferred';
+    }
+
+    if (
+      /^(requirements|requirement|qualifications|qualification|who we're looking for|who we are looking for|what we're looking for|what are we looking for|kualifikasi|persyaratan|syarat|minimum qualifications)$/i.test(clean)
+    ) {
+      return 'must';
+    }
+
+    if (
+      /^(how to apply|apply now|interested|application process|selection process|cara melamar|proses seleksi)$/i.test(clean)
+    ) {
+      return 'apply';
+    }
+
+    return '';
+  }
+
+
+  function isPreferredItem(line) {
+    return /\b(preferred|preferably|nice to have|would be a plus|an advantage|a plus|desirable|diutamakan|nilai tambah|lebih disukai|fresh graduates?\s+(?:are\s+)?welcome|fresh graduate welcome|lulusan baru dipersilakan)\b/i.test(line);
+  }
+
+
+  function splitRequirements(text) {
     const result = {
       must: [],
       preferred: [],
       duties: []
     };
 
-    const lines = String(text || '')
-      .replace(/\r/g, '\n')
-      .split(/\n+/)
-      .map(cleanLine)
-      .filter(Boolean);
+    const lines = prepareLines(text);
 
     let section = 'other';
 
     for (const line of lines) {
+      const heading = detectHeading(line);
 
-      if (HEADING_PATTERNS.must.test(line)) {
-        section = 'must';
+      if (heading) {
+        section = heading;
         continue;
       }
 
-      if (HEADING_PATTERNS.preferred.test(line)) {
-        section = 'preferred';
-        continue;
-      }
-
-      if (HEADING_PATTERNS.duty.test(line)) {
-        section = 'duty';
-        continue;
-      }
-
-      if (HEADING_PATTERNS.apply.test(line)) {
-        section = 'apply';
-        continue;
-      }
-
+      // Any line after an application section is not a job criterion.
       if (section === 'apply') continue;
 
-      const preferredMarker =
-        /\b(preferred|preferably|nice to have|would be a plus|an advantage|a plus|desirable|diutamakan|nilai tambah|lebih disukai)\b/i.test(line);
-
-      const mandatoryMarker =
-        /\b(required|must|minimum|min\.?|at least|wajib|harus|minimal)\b/i.test(line);
-
-      if (preferredMarker) {
+      if (isPreferredItem(line)) {
         result.preferred.push(line);
-      } else if (section === 'preferred') {
+        continue;
+      }
+
+      if (section === 'preferred') {
         result.preferred.push(line);
-      } else if (section === 'duty') {
+      } else if (section === 'duties') {
         result.duties.push(line);
-      } else if (section === 'must' || mandatoryMarker) {
+      } else if (section === 'must') {
+        result.must.push(line);
+      } else if (
+        /\b(required|must have|minimum|min\.?|at least|wajib|harus|minimal)\b/i.test(line)
+      ) {
         result.must.push(line);
       }
     }
@@ -601,20 +886,56 @@
 
 
   // =====================================================
-  // 6. REQUIREMENT EVIDENCE MATCHING
+  // 7. DETECT JOB FAMILY
   // =====================================================
 
-  function normalize(text) {
-    return String(text || '')
-      .toLowerCase()
-      .replace(/[’‘]/g, "'")
-      .replace(/[–—]/g, '-')
-      .replace(/\s+/g, ' ')
-      .trim();
+  function detectJobFamily(position, text) {
+    const title = String(position || '');
+    const content = normalize(text);
+
+    // Specific specialist roles outside the CV categories.
+    if (
+      /\bcrm\b|customer relationship management|customer service|customer success|after-sales|after sales|transport supervisor|hesc|haulage supervisor|fleet supervisor/i.test(title)
+    ) {
+      return 'NOT_DIRECTLY_COVERED';
+    }
+
+    // Direct title match.
+    for (const [track, config] of Object.entries(TRACKS)) {
+      if (config.titles.some(pattern => pattern.test(title))) {
+        return track;
+      }
+    }
+
+    // Fallback using multiple distinctive vacancy signals.
+    const scores = {};
+
+    for (const [track, config] of Object.entries(TRACKS)) {
+      scores[track] = config.signals.filter(
+        term => content.includes(normalize(term))
+      ).length;
+    }
+
+    const sorted = Object.entries(scores)
+      .sort((a, b) => b[1] - a[1]);
+
+    if (
+      sorted[0][1] >= 3 &&
+      sorted[0][1] > sorted[1][1]
+    ) {
+      return sorted[0][0];
+    }
+
+    return 'UNCERTAIN';
   }
 
-  function findEvidence(track, line) {
-    const value = normalize(line);
+
+  // =====================================================
+  // 8. EVIDENCE DETECTION
+  // =====================================================
+
+  function findEvidence(track, requirement) {
+    const value = normalize(requirement);
     const profile = EXPERIENCE[track] || [];
 
     return profile.filter(item =>
@@ -624,29 +945,42 @@
     );
   }
 
-  function assessEducation(line) {
-    const value = normalize(line);
+
+  // =====================================================
+  // 9. EDUCATION ASSESSMENT
+  // =====================================================
+
+  function assessEducation(requirement) {
+    const value = normalize(requirement);
 
     const specificField =
-      /transportation management|transport management|engineering|computer science|information technology|accounting|finance|business administration|logistics|supply chain/i.test(value);
+      /management|business administration|industrial engineering|engineering|computer science|information technology|accounting|finance|transportation management|logistics|supply chain/i.test(value);
 
-    if (specificField) {
+    const relatedField =
+      /related field|relevant field|or related|or relevant|bidang terkait/i.test(value);
+
+    if (relatedField && specificField) {
       return {
-        status: 'gap',
+        status: 'review',
+
         evidence:
-          EDUCATION.qualification +
-          '. The CV degree is not the specifically requested specialist field.'
+          EDUCATION.degree +
+          ', ' + EDUCATION.institution +
+          ', GPA ' + EDUCATION.gpa +
+          '. The vacancy allows a related field, but the employer must determine whether this degree meets that definition.'
       };
     }
 
     if (
-      /relevant field|related field|bidang terkait/i.test(value)
+      specificField &&
+      !/related field|relevant field/i.test(value)
     ) {
       return {
-        status: 'review',
+        status: 'gap',
+
         evidence:
-          EDUCATION.qualification +
-          '. The vacancy says relevant field but does not define the accepted majors. Confirm with the employer.'
+          EDUCATION.degree +
+          '. The documented major is not the explicitly stated specialist major.'
       };
     }
 
@@ -655,31 +989,49 @@
     ) {
       return {
         status: 'supported',
+
         evidence:
-          EDUCATION.qualification +
+          EDUCATION.degree +
           ', ' + EDUCATION.institution +
-          ', GPA ' + EDUCATION.gpa + '.'
+          ', GPA ' + EDUCATION.gpa +
+          '. The degree level is documented; check any field-specific restriction separately.'
       };
     }
 
     return null;
   }
 
-  function assessExperience(line, track) {
-    const value = normalize(line);
+
+  // =====================================================
+  // 10. EXPERIENCE DURATION ASSESSMENT
+  // =====================================================
+
+  function assessExperience(requirement, track) {
+    const value = normalize(requirement);
+
+    const managerialRequirement =
+      /managerial|supervisory|manager|supervisor|leadership experience/i.test(value);
 
     const match =
-      value.match(/(?:minimum|min\.?|at least)?\s*(\d+)\s*(?:-|to)\s*(\d+)\s*(?:years?|tahun)/) ||
+      value.match(/(?:minimum|min\.?|at least)?\s*(\d+)\s*[-–]\s*(\d+)\s*(?:years?|tahun)/) ||
       value.match(/(?:minimum|min\.?|at least)\s*(\d+)\+?\s*(?:years?|tahun)/);
 
-    if (
-      !match &&
-      !/experience|pengalaman|years? of|tahun pengalaman/i.test(value)
-    ) {
+    if (!match && !/experience|pengalaman|years? of|tahun pengalaman/i.test(value)) {
       return null;
     }
 
     const minimum = match ? Number(match[1]) : null;
+
+    // Managerial years are not documented by the CV.
+    // Team coordination exists, but its duration in a formal
+    // managerial post is not stated.
+    if (managerialRequirement) {
+      return {
+        status: 'partial',
+        evidence:
+          'The GA CV documents coordination of three Office Attendants and two drivers. However, it does not establish the requested 2–3 years of formal managerial or supervisory tenure.'
+      };
+    }
 
     if (track === 'GENERAL_AFFAIRS') {
       if (minimum === null) {
@@ -696,11 +1048,20 @@
         };
       }
 
+      if (minimum <= 2) {
+        return {
+          status: 'partial',
+          evidence:
+            EXPERIENCE_SUMMARY[track] +
+            ' The explicitly titled GA / Procurement & GA period is approximately 21 months, slightly below two complete years.'
+        };
+      }
+
       return {
         status: 'gap',
         evidence:
           EXPERIENCE_SUMMARY[track] +
-          ' The documented GA / Procurement & GA period is approximately 21 months, below a strict two-year minimum.'
+          ' The documented explicitly titled GA / Procurement & GA period is approximately 21 months, below the stated minimum of ' + minimum + ' years. Earlier archive work provides transferable documentation experience but is not counted as dedicated GA tenure.'
       };
     }
 
@@ -709,7 +1070,7 @@
         status: 'partial',
         evidence:
           EXPERIENCE_SUMMARY[track] +
-          ' The overall timeline includes GA and Procurement & GA roles, not exclusively dedicated Administration Officer employment.'
+          ' The career timeline includes substantial administrative responsibilities, but not all employment months were in a dedicated Administration Officer position.'
       };
     }
 
@@ -718,29 +1079,36 @@
         status: 'partial',
         evidence:
           EXPERIENCE_SUMMARY[track] +
-          ' The CV documents analytical duties but not a dedicated Data Analyst job title.'
+          ' Analytical duties are documented, but dedicated Data Analyst job-title tenure is not established.'
       };
     }
 
     return {
       status: 'review',
-      evidence: 'Verify the requested role-specific experience manually.'
+      evidence: 'Verify role-specific experience manually.'
     };
   }
 
-  function assessRequirement(line, track) {
-    const value = normalize(line);
 
+  // =====================================================
+  // 11. ASSESS INDIVIDUAL REQUIREMENT
+  // =====================================================
+
+  function assessRequirement(requirement, track) {
+    const value = normalize(requirement);
+
+    // CRM and customer service are not established in the CVs.
     if (
       /crm|customer relationship management|customer service|complaint handling|customer support|after-sales|after sales/.test(value)
     ) {
       return {
         status: 'gap',
         evidence:
-          'The five registered CVs do not document dedicated CRM platform work, complaint handling or a customer-service position.'
+          'The registered CVs do not document dedicated CRM platform administration, complaint handling or a customer-service position.'
       };
     }
 
+    // HESC and specialist transport operations.
     if (
       /hesc|haulage|transport supervisor|fleet dispatch|route planning|transport operations/.test(value)
     ) {
@@ -751,20 +1119,40 @@
       };
     }
 
+    // Formal management experience.
+    if (
+      /managerial|supervisory|supervision|leadership experience/i.test(value) &&
+      /years?|tahun|experience|pengalaman/i.test(value)
+    ) {
+      return {
+        status: 'partial',
+        evidence:
+          'The GA CV documents coordination of three Office Attendants and two drivers. The duration of formal managerial responsibility is not established.'
+      };
+    }
+
+    // Education.
     if (
       /bachelor|degree|diploma|\bsma\b|\bsmk\b|\bs1\b|\bd3\b|\bd4\b|education|pendidikan/i.test(value)
     ) {
-      const result = assessEducation(line);
+      const result = assessEducation(requirement);
+
       if (result) return result;
     }
 
+    // Experience duration.
     if (
       /experience|pengalaman|years? of|tahun pengalaman|at least|minimum|min\.?\s*\d/i.test(value)
     ) {
-      const result = assessExperience(line, track);
+      const result = assessExperience(
+        requirement,
+        track
+      );
+
       if (result) return result;
     }
 
+    // Fluent English requirement.
     if (
       /fluent in english|fluent english|business-level english|professional working proficiency|fasih berbahasa inggris/i.test(value)
     ) {
@@ -775,26 +1163,56 @@
       };
     }
 
+    // General English requirement.
     if (/english|bahasa inggris/i.test(value)) {
       return {
         status: 'partial',
         evidence:
-          'The CVs describe English as Passive, not fluent or professional working proficiency.'
+          'The CVs describe English as Passive. Confirm the required proficiency level.'
       };
     }
 
-    const matches = findEvidence(track, line);
+    // Leadership and soft skills.
+    if (
+      /leadership|lead.*team|develop.*team|supervise.*team|interpersonal/i.test(value)
+    ) {
+      if (track === 'GENERAL_AFFAIRS') {
+        return {
+          status: 'partial',
+          evidence:
+            'The GA CV documents coordination of three Office Attendants and two drivers. Formal multi-year managerial leadership tenure is not documented.'
+        };
+      }
+    }
+
+    if (/work independently|independently|manage multiple priorities/i.test(value)) {
+      return {
+        status: 'review',
+        evidence:
+          'The CV describes operational responsibilities, but independent working and multiple-priority management are not separately quantified. Verify with concrete examples.'
+      };
+    }
+
+    // Determine direct/transferable skill evidence.
+    const matches = findEvidence(
+      track,
+      requirement
+    );
 
     if (!matches.length) {
       return {
         status: 'gap',
         evidence:
-          'No direct evidence for this specific requirement was found in the registered CV. Add further evidence only if you genuinely have that experience.'
+          'No direct evidence for this criterion was found in the registered CV. This does not prove the skill is absent; add supporting experience only if accurate.'
       };
     }
 
     const direct = matches.filter(
       item => item.status === 'direct'
+    );
+
+    const partial = matches.filter(
+      item => item.status === 'partial'
     );
 
     if (direct.length) {
@@ -804,35 +1222,90 @@
       };
     }
 
+    if (partial.length) {
+      return {
+        status: 'partial',
+        evidence: partial.map(x => x.evidence).join(' ')
+      };
+    }
+
     return {
-      status: 'partial',
+      status: 'gap',
       evidence: matches.map(x => x.evidence).join(' ')
     };
   }
 
 
   // =====================================================
-  // 7. RESPONSIBILITY COMPARISON
+  // 12. JOB DUTY COMPARISON
   // =====================================================
 
   function compareDuty(duty, track) {
-    const matches = findEvidence(track, duty);
+    const value = normalize(duty);
 
-    if (!matches.length) {
+    // GA-specific duties requiring more senior scope.
+    if (
+      /oversee|manage all general affairs|lead.*general affairs|ga operations/i.test(value)
+    ) {
+      if (track === 'GENERAL_AFFAIRS') {
+        return {
+          status: 'transfer',
+          label: 'Transferable experience',
+          evidence:
+            'The CV documents Procurement & General Affairs Staff and General Affairs Officer responsibilities. Department-wide managerial ownership is not established.'
+        };
+      }
+    }
+
+    // Vendor selection, negotiation and evaluation.
+    if (
+      /vendor selection|vendor performance evaluation|supplier evaluation|negotiate.*vendor|vendor negotiation/i.test(value)
+    ) {
+      return {
+        status: 'transfer',
+        label: 'Partial evidence',
+        evidence:
+          'Vendor and supplier coordination is documented. Formal vendor selection, negotiation outcomes and performance-evaluation responsibility need further evidence.'
+      };
+    }
+
+    // Permits and licensing.
+    if (
+      /permits?|licenses?|licensing|operational compliance|regulatory compliance/i.test(value)
+    ) {
       return {
         status: 'none',
         label: 'Not evidenced',
         evidence:
-          'No matching responsibility is clearly documented in this CV profile.'
+          'Company permit, license and regulatory-compliance management is not clearly documented in the registered CVs.'
       };
     }
 
+    // Managerial development and formal team leadership.
+    if (
+      /lead|supervise|develop.*team|team leadership/i.test(value)
+    ) {
+      if (track === 'GENERAL_AFFAIRS') {
+        return {
+          status: 'transfer',
+          label: 'Transferable experience',
+          evidence:
+            'Coordinated three Office Attendants and two drivers. Formal management tenure and direct career-development responsibilities are not established.'
+        };
+      }
+    }
+
+    const matches = findEvidence(
+      track,
+      duty
+    );
+
     const direct = matches.filter(
-      x => x.status === 'direct'
+      item => item.status === 'direct'
     );
 
     const partial = matches.filter(
-      x => x.status === 'partial'
+      item => item.status === 'partial'
     );
 
     if (direct.length) {
@@ -854,221 +1327,56 @@
     return {
       status: 'none',
       label: 'Not evidenced',
-      evidence: 'No direct CV evidence found.'
+      evidence:
+        'No matching responsibility is clearly documented in this CV profile.'
     };
   }
 
 
   // =====================================================
-  // 8. ROLE DETECTION
+  // 13. STATUS LABELS
   // =====================================================
-
-  function detectTrack(position, text) {
-    const role = String(position || '');
-    const content = normalize(text);
-
-    // These are specialist paths not directly covered
-    // by the three registered CV tracks.
-    if (
-      /\bcrm\b|customer relationship management|customer service|customer success|after-sales|after sales|transport supervisor|hesc|haulage supervisor|fleet supervisor/i.test(role)
-    ) {
-      return 'NOT_DIRECTLY_COVERED';
-    }
-
-    for (const [track, patterns] of Object.entries(TITLE_PATTERNS)) {
-      if (patterns.some(pattern => pattern.test(role))) {
-        return track;
-      }
-    }
-
-    const counts = {};
-
-    for (const [track, config] of Object.entries(TRACKS)) {
-      counts[track] = config.signals.filter(
-        term => content.includes(normalize(term))
-      ).length;
-    }
-
-    const sorted = Object.entries(counts)
-      .sort((a, b) => b[1] - a[1]);
-
-    if (
-      sorted[0][1] >= 3 &&
-      sorted[0][1] > sorted[1][1]
-    ) {
-      return sorted[0][0];
-    }
-
-    return 'UNCERTAIN';
-  }
-
-
-  // =====================================================
-  // 9. TRACK COMPARISON
-  // =====================================================
-
-  function getTrackEvidence(track, text) {
-    const matches = [];
-
-    const profile = EXPERIENCE[track] || [];
-    const value = normalize(text);
-
-    profile.forEach(item => {
-      const found = item.terms.some(term =>
-        value.includes(normalize(term))
-      );
-
-      if (found) {
-        matches.push(item);
-      }
-    });
-
-    return matches;
-  }
-
-  function scoreTrack(track, position, text, mustRequirements) {
-    const config = TRACKS[track];
-
-    const titleMatch = config.titles.some(
-      pattern => pattern.test(position)
-    );
-
-    const matchedEvidence = getTrackEvidence(
-      track,
-      text
-    );
-
-    const requirementResults = mustRequirements.map(
-      item => assessRequirement(item, track)
-    );
-
-    const directCount = matchedEvidence.filter(
-      x => x.status === 'direct'
-    ).length;
-
-    const partialCount = matchedEvidence.filter(
-      x => x.status === 'partial'
-    ).length;
-
-    const missing = requirementResults.filter(
-      x => x.status === 'gap'
-    ).length;
-
-    const partialRequirements = requirementResults.filter(
-      x => x.status === 'partial'
-    ).length;
-
-    const supported = requirementResults.filter(
-      x => x.status === 'supported'
-    ).length;
-
-    return {
-      track,
-      titleMatch,
-      matchedEvidence,
-      directCount,
-      partialCount,
-      missing,
-      partialRequirements,
-      supported
-    };
-  }
-
-
-  // =====================================================
-  // 10. REGION AND CV VARIANTS
-  // =====================================================
-
-  function getCVVariants(track, region) {
-    return Object.entries(CVS)
-      .filter(([id, cv]) => cv.track === track)
-      .map(([id, cv]) => ({
-        id,
-        ...cv,
-        regionMatch:
-          region === 'JAKARTA' || region === 'KARAWANG'
-            ? region === cv.region
-            : null
-      }));
-  }
-
-  function regionWarning(region, track) {
-    if (!region || region === 'OTHER') {
-      return 'The vacancy location is outside the saved Jakarta/Karawang variants or was not identified. Choose the most suitable regional CV manually.';
-    }
-
-    if (
-      track === 'DATA_ANALYST' &&
-      region !== 'JAKARTA'
-    ) {
-      return 'Only a Jakarta-version Data Analyst CV is registered. Review its location line before use.';
-    }
-
-    return '';
-  }
-
-
-  // =====================================================
-  // 11. UI HELPERS
-  // =====================================================
-
-  function addText(parent, tag, text, className) {
-    const node = document.createElement(tag);
-
-    node.textContent = text;
-
-    if (className) {
-      node.className = className;
-    }
-
-    parent.appendChild(node);
-
-    return node;
-  }
 
   function statusLabel(status) {
-    const labels = {
+    return {
       supported: 'Evidence found',
       partial: 'Partial / transferable',
       gap: 'Not evidenced in CV',
       review: 'Manual review'
-    };
-
-    return labels[status] || 'Manual review';
+    }[status] || 'Manual review';
   }
 
 
   // =====================================================
-  // 12. REQUIREMENT RENDERING
+  // 14. HTML RENDERING
   // =====================================================
 
-  function renderRequirements(
+  function renderRequirementList(
     containerId,
     countId,
     items,
     track
   ) {
-    const container = $(containerId);
-    const count = $(countId);
+    const container = document.getElementById(containerId);
+    const count = document.getElementById(countId);
 
     container.replaceChildren();
 
     count.textContent =
-      items.length + ' items';
+      items.length + (items.length === 1 ? ' item' : ' items');
 
     if (!items.length) {
       addText(
         container,
         'p',
-        'No clearly separated requirements detected. Review the original vacancy.',
+        'No separate requirement was detected in this category. Check the original vacancy text.',
         'analysis-help'
       );
-
       return;
     }
 
     items.forEach(item => {
-      const assessment = assessRequirement(
+      const result = assessRequirement(
         item,
         track
       );
@@ -1076,29 +1384,29 @@
       const card = document.createElement('div');
       card.className = 'criteria-item';
 
-      const header = document.createElement('div');
-      header.className = 'criteria-item-top';
+      const heading = document.createElement('div');
+      heading.className = 'criteria-item-top';
 
       addText(
-        header,
+        heading,
         'div',
         item,
         'criteria-item-title'
       );
 
       addText(
-        header,
+        heading,
         'span',
-        statusLabel(assessment.status),
-        'criteria-status ' + assessment.status
+        statusLabel(result.status),
+        'criteria-status ' + result.status
       );
 
-      card.appendChild(header);
+      card.appendChild(heading);
 
       addText(
         card,
         'div',
-        assessment.evidence,
+        result.evidence,
         'criteria-evidence'
       );
 
@@ -1108,11 +1416,11 @@
 
 
   // =====================================================
-  // 13. RESPONSIBILITY RENDERING
+  // 15. RENDER JOB RESPONSIBILITIES
   // =====================================================
 
-  function renderResponsibilities(items, track) {
-    const container = $('experience-evidence');
+  function renderDutyList(items, track) {
+    const container = document.getElementById('experience-evidence');
 
     container.replaceChildren();
 
@@ -1120,10 +1428,9 @@
       addText(
         container,
         'p',
-        'No separate responsibility section was detected. Review the job description manually.',
+        'No responsibilities section was detected. Review the original job description.',
         'analysis-help'
       );
-
       return;
     }
 
@@ -1136,8 +1443,11 @@
       'Comparison against documented CV experience'
     );
 
-    items.slice(0, 10).forEach(duty => {
-      const result = compareDuty(duty, track);
+    items.slice(0, 12).forEach(duty => {
+      const result = compareDuty(
+        duty,
+        track
+      );
 
       const row = document.createElement('div');
       row.className = 'evidence-row';
@@ -1171,25 +1481,82 @@
 
 
   // =====================================================
-  // 14. RECOMMENDATION LEVEL
+  // 16. CV TRACK SCORE
   // =====================================================
 
-  function getRecommendationLevel(result, role) {
-    if (role === 'NOT_DIRECTLY_COVERED') {
+  function scoreTrack(
+    track,
+    position,
+    fullText,
+    requirements
+  ) {
+    const config = TRACKS[track];
+
+    const titleMatch = config.titles.some(
+      pattern => pattern.test(position)
+    );
+
+    const matched = EXPERIENCE[track].filter(item =>
+      item.terms.some(term =>
+        normalize(fullText).includes(normalize(term))
+      )
+    );
+
+    const assessments = requirements.map(item =>
+      assessRequirement(item, track)
+    );
+
+    return {
+      track,
+      titleMatch,
+      matched,
+
+      directCount: matched.filter(
+        x => x.status === 'direct'
+      ).length,
+
+      partialCount: matched.filter(
+        x => x.status === 'partial'
+      ).length,
+
+      missing: assessments.filter(
+        x => x.status === 'gap'
+      ).length,
+
+      partialRequirements: assessments.filter(
+        x => x.status === 'partial'
+      ).length,
+
+      supported: assessments.filter(
+        x => x.status === 'supported'
+      ).length
+    };
+  }
+
+
+  // =====================================================
+  // 17. RECOMMENDATION LEVEL
+  // =====================================================
+
+  function recommendationLevel(result, detectedTrack) {
+    if (detectedTrack === 'NOT_DIRECTLY_COVERED') {
       return 'closest-transferable-only';
     }
 
-    if (role === 'UNCERTAIN') {
+    if (detectedTrack === 'UNCERTAIN') {
       return 'uncertain';
     }
 
-    if (result.missing > 0) {
+    if (
+      result.missing > 0 ||
+      result.partialRequirements > 0
+    ) {
       return 'potential-with-gaps';
     }
 
     if (
       result.titleMatch &&
-      (result.directCount >= 2 || result.supported >= 1)
+      (result.directCount >= 2 || result.supported > 0)
     ) {
       return 'strong-alignment';
     }
@@ -1206,32 +1573,65 @@
 
 
   // =====================================================
-  // 15. RENDER CV RECOMMENDATIONS
+  // 18. CV REGION VARIANTS
+  // =====================================================
+
+  function getCVVariants(track, region) {
+    return TRACKS[track].cvIds.map(id => {
+      const cv = CVS[id];
+
+      let regionMatch = null;
+
+      if (region === 'JAKARTA' || region === 'KARAWANG') {
+        regionMatch = cv.region === region;
+      }
+
+      return {
+        id,
+        ...cv,
+        regionMatch
+      };
+    });
+  }
+
+
+  // =====================================================
+  // 19. RENDER CV RECOMMENDATIONS
   // =====================================================
 
   function renderRecommendations(
     results,
     region,
-    role
+    detectedTrack
   ) {
-    const container = $('cv-recommendations');
-
+    const container = document.getElementById('cv-recommendations');
     container.replaceChildren();
 
-    results.forEach((item, index) => {
-      const level = getRecommendationLevel(
-        item,
-        role
+    if (!results.length) {
+      addText(
+        container,
+        'p',
+        'No CV profile has sufficient documented evidence for a recommendation.',
+        'analysis-help'
+      );
+      return;
+    }
+
+    results.forEach((result, index) => {
+      const level = recommendationLevel(
+        result,
+        detectedTrack
       );
 
       const card = document.createElement('div');
 
       card.className =
         'recommendation-card ' +
-        (index === 0 &&
-        level === 'strong-alignment'
-          ? 'primary-recommendation'
-          : '') +
+        (
+          index === 0 && level === 'strong-alignment'
+            ? 'primary-recommendation'
+            : ''
+        ) +
         (
           level === 'potential-with-gaps' ||
           level === 'closest-transferable-only'
@@ -1245,98 +1645,101 @@
       addText(
         header,
         'div',
-        TRACKS[item.track].label,
+        TRACKS[result.track].label,
         'recommendation-card-title'
       );
 
-      let label = 'Alternative profile';
-      let labelClass = '';
+      let badge = 'Alternative profile';
+      let badgeStyle = '';
 
       if (level === 'strong-alignment') {
-        label = 'Best-aligned profile';
-        labelClass = 'best';
+        badge = 'Best-aligned profile';
+        badgeStyle = 'best';
       } else if (level === 'potential-with-gaps') {
-        label = 'Potential fit — gaps flagged';
-        labelClass = 'caution';
+        badge = 'Potential fit — gaps flagged';
+        badgeStyle = 'caution';
       } else if (level === 'closest-transferable-only') {
-        label = 'Closest transferable profile';
-        labelClass = 'caution';
+        badge = 'Closest transferable profile';
+        badgeStyle = 'caution';
       } else {
-        label = 'Limited / uncertain';
-        labelClass = 'caution';
+        badge = 'Limited / uncertain';
+        badgeStyle = 'caution';
       }
 
       addText(
         header,
         'span',
-        label,
-        'recommendation-tag ' + labelClass
+        badge,
+        'recommendation-tag ' + badgeStyle
       );
 
       card.appendChild(header);
 
       let explanation =
         'Direct evidence groups: ' +
-        item.directCount +
-        '; transferable evidence groups: ' +
-        item.partialCount +
-        '; mandatory criteria with gaps: ' +
-        item.missing + '.';
+        result.directCount +
+        '; transferable groups: ' +
+        result.partialCount +
+        '; must-have items not evidenced: ' +
+        result.missing +
+        '; partial must-have items: ' +
+        result.partialRequirements +
+        '. ';
 
-      if (item.titleMatch) {
-        explanation +=
-          ' The job title matches this CV track.';
-      } else {
-        explanation +=
-          ' The job title is not a direct match; similarities are based on duties and skills.';
-      }
+      explanation += result.titleMatch
+        ? 'The job title directly matches this profile.'
+        : 'The title is not a direct match; similarities are based on tasks and skills.';
 
-      addText(
-        card,
-        'p',
-        explanation,
-        ''
-      );
+      addText(card, 'p', explanation);
 
-      const reasons = document.createElement('ul');
+      const list = document.createElement('ul');
 
-      item.matchedEvidence.slice(0, 5).forEach(evidence => {
+      result.matched.slice(0, 6).forEach(item => {
         addText(
-          reasons,
+          list,
           'li',
-          evidence.label + ': ' + evidence.evidence
+          item.label + ': ' + item.evidence
         );
       });
 
-      if (item.missing) {
+      if (result.missing) {
         addText(
-          reasons,
+          list,
           'li',
-          item.missing +
+          result.missing +
           ' mandatory requirement(s) are not evidenced. Review before applying.'
         );
       }
 
-      card.appendChild(reasons);
+      if (result.partialRequirements) {
+        addText(
+          list,
+          'li',
+          result.partialRequirements +
+          ' mandatory requirement(s) have partial or transferable evidence.'
+        );
+      }
+
+      card.appendChild(list);
 
       const variants = document.createElement('div');
       variants.className = 'recommendation-variants';
 
-      getCVVariants(item.track, region).forEach(cv => {
-        let text = cv.label;
+      getCVVariants(result.track, region).forEach(cv => {
+        let label = cv.label;
 
         if (cv.regionMatch === true) {
-          text += ' · region match';
+          label += ' · region match';
         } else if (cv.regionMatch === false) {
-          text += ' · region differs';
+          label += ' · region differs';
         } else {
-          text += ' · check region';
+          label += ' · verify region';
         }
 
         addText(
           variants,
           'span',
-          text,
+          label,
           'recommendation-variant'
         );
       });
@@ -1349,115 +1752,13 @@
 
 
   // =====================================================
-  // 16. MAIN MATCHING ENGINE
+  // 20. OVERALL RECOMMENDATION
   // =====================================================
 
-  function runMatching() {
-    const text = $('ocr-text').value.trim();
+  function renderOverallRecommendation(track, results) {
+    const best = results[0];
 
-    const position = $('analysis-position').value.trim();
-    const region = $('analysis-region').value;
-
-    const sections = parseRequirements(text);
-
-    const role = detectTrack(position, text);
-
-    let tracksToCompare = Object.keys(TRACKS);
-
-    let results = tracksToCompare.map(track =>
-      scoreTrack(
-        track,
-        position,
-        text,
-        sections.must
-      )
-    );
-
-    results.forEach(item => {
-      item.level = getRecommendationLevel(
-        item,
-        role
-      );
-    });
-
-    if (
-      role === 'NOT_DIRECTLY_COVERED' ||
-      role === 'UNCERTAIN'
-    ) {
-      results.sort((a, b) =>
-        b.directCount - a.directCount ||
-        b.partialCount - a.partialCount
-      );
-
-      // Do not represent unrelated tracks as a strong fit.
-      results = results.map(item => {
-        item.level = 'closest-transferable-only';
-        return item;
-      });
-
-      results = results.filter(
-        item => item.directCount + item.partialCount > 0
-      );
-
-      results = results.slice(0, 2);
-    } else {
-      results.sort((a, b) => {
-        const rank = x =>
-          x.level === 'strong-alignment' ? 4 :
-          x.level === 'potential-alignment' ? 3 :
-          x.level === 'potential-with-gaps' ? 2 :
-          x.level === 'closest-transferable-only' ? 1 : 0;
-
-        return rank(b) - rank(a) ||
-          b.directCount - a.directCount;
-      });
-    }
-
-    const comparisonTrack =
-      role === 'NOT_DIRECTLY_COVERED' ||
-      role === 'UNCERTAIN'
-        ? (results[0]?.track || 'GENERAL_AFFAIRS')
-        : role;
-
-    // Mandatory requirements
-    renderRequirements(
-      'must-have-results',
-      'must-have-count',
-      sections.must,
-      comparisonTrack
-    );
-
-    // Preferred requirements
-    renderRequirements(
-      'preferred-results',
-      'preferred-count',
-      sections.preferred,
-      comparisonTrack
-    );
-
-    // Duties comparison
-    renderResponsibilities(
-      sections.duties,
-      comparisonTrack
-    );
-
-    // Track recommendation
-    renderRecommendations(
-      results,
-      region,
-      role
-    );
-
-    // Display detected role
-    $('detected-track').textContent =
-      role === 'NOT_DIRECTLY_COVERED'
-        ? 'Outside registered CV tracks'
-        : role === 'UNCERTAIN'
-          ? 'Uncertain — manual review'
-          : TRACKS[role].label;
-
-    // Overall recommendation
-    if (role === 'NOT_DIRECTLY_COVERED') {
+    if (track === 'NOT_DIRECTLY_COVERED') {
       $('match-category').textContent =
         'No direct CV track match';
 
@@ -1465,12 +1766,15 @@
         'Manual review required';
 
       $('match-file').textContent =
-        'Only transferable experience is shown. No CV is selected or automatically recommended for submission.';
+        'Transferable experience only. No CV is automatically selected.';
 
       $('match-method').textContent =
-        'The job title is outside the three registered CV tracks. Review the transferable evidence and gaps carefully.';
+        'The job title is outside the three registered CV tracks. Review transferable skills and qualification gaps.';
 
-    } else if (role === 'UNCERTAIN') {
+      return;
+    }
+
+    if (track === 'UNCERTAIN') {
       $('match-category').textContent =
         'No strong match identified';
 
@@ -1478,210 +1782,372 @@
         'Insufficient evidence';
 
       $('match-file').textContent =
-        'No automatic CV recommendation. Review the job family and choose manually only if appropriate.';
+        'No automatic CV recommendation. Review the vacancy and choose manually only if appropriate.';
 
       $('match-method').textContent =
-        'The position could not be classified confidently as Administration, General Affairs or Data Analyst.';
+        'The position could not be classified confidently into the registered CV tracks.';
+
+      return;
+    }
+
+    if (!best) {
+      $('match-category').textContent =
+        'No CV recommendation';
+
+      $('match-score').textContent =
+        'Insufficient evidence';
+
+      $('match-file').textContent =
+        'Review the job description and CV profiles manually.';
+
+      return;
+    }
+
+    const level = recommendationLevel(best, track);
+
+    $('match-category').textContent =
+      TRACKS[track].label;
+
+    if (level === 'strong-alignment') {
+      $('match-score').textContent =
+        'Strong evidence alignment';
+
+      $('match-file').textContent =
+        'The CV track aligns with the vacancy. Choose the regional PDF manually.';
+
+    } else if (level === 'potential-with-gaps') {
+      $('match-score').textContent =
+        'Potential fit — gaps identified';
+
+      $('match-file').textContent =
+        'Related experience is documented, but at least one required qualification needs further review.';
 
     } else {
-      const top = results[0];
+      $('match-score').textContent =
+        'Manual review required';
 
-      if (top.level === 'strong-alignment') {
-        $('match-category').textContent =
-          TRACKS[role].label;
-
-        $('match-score').textContent =
-          'Strong evidence alignment';
-
-        $('match-file').textContent =
-          'Recommended CV track. Choose the regional PDF manually.';
-
-      } else if (top.level === 'potential-with-gaps') {
-        $('match-category').textContent =
-          'Related CV track — mandatory gaps identified';
-
-        $('match-score').textContent =
-          'Review before applying';
-
-        $('match-file').textContent =
-          'Experience is related, but one or more mandatory requirements are not evidenced.';
-
-      } else {
-        $('match-category').textContent =
-          'Potential profile alignment';
-
-        $('match-score').textContent =
-          'Manual review required';
-
-        $('match-file').textContent =
-          'Some experience aligns, but the recommendation is not strong enough to assume a good fit.';
-      }
-
-      $('match-method').textContent =
-        'Evidence-based rule matching. No ATS score or probability is claimed.';
+      $('match-file').textContent =
+        'Some skills align, but the evidence does not establish a strong fit.';
     }
 
-    // IMPORTANT:
-    // Never set the final CV selection automatically.
-    $('cv-override').value = '';
+    $('match-method').textContent =
+      'Evidence-based CV comparison. No ATS score, probability or automated hiring prediction is claimed.';
+  }
 
-    const warnings = $('analysis-warnings');
 
-    const warningMessages = Array.from(
-      warnings.children
-    ).map(node => node.textContent.trim()).filter(Boolean);
+  // =====================================================
+  // 21. WARNINGS
+  // =====================================================
 
-    if (!sections.must.length) {
-      warningMessages.push(
-        'No clear must-have section was detected. Review the original vacancy and classify requirements manually.'
+  function renderWarnings(track, region, requirements) {
+    const container = $('analysis-warnings');
+
+    const warnings = [
+      ...(window.PMD_EXTRACTION_WARNINGS || [])
+    ];
+
+    if (!requirements.must.length) {
+      warnings.push(
+        'No must-have section was detected. Check the original vacancy and add the mandatory criteria before relying on this assessment.'
       );
     }
 
-    if (role === 'NOT_DIRECTLY_COVERED') {
-      warningMessages.push(
-        'This position is outside the three registered CV tracks. Do not force a CV match.'
+    if (track === 'NOT_DIRECTLY_COVERED') {
+      warnings.push(
+        'The role is outside the three registered CV tracks. Do not force a CV recommendation.'
       );
     }
 
-    if (role === 'UNCERTAIN') {
-      warningMessages.push(
-        'The job family is uncertain. Review the job description manually.'
+    if (track === 'UNCERTAIN') {
+      warnings.push(
+        'The job family is uncertain. Review the title and responsibilities manually.'
       );
     }
 
     if (!region || region === 'OTHER') {
-      warningMessages.push(
-        'The vacancy location is not Jakarta or Karawang. Check the domicile version of the CV manually.'
+      warnings.push(
+        'The vacancy location is not Jakarta or Karawang, or was not detected. Verify the CV region and domicile manually.'
       );
     }
 
-    warnings.replaceChildren();
+    if (track === 'DATA_ANALYST' && region && region !== 'JAKARTA') {
+      warnings.push(
+        'Only a Jakarta-version Data Analyst CV is registered. Check the domicile information before using it.'
+      );
+    }
 
-    [...new Set(warningMessages)].forEach(message => {
-      addText(warnings, 'li', message);
+    container.replaceChildren();
+
+    [...new Set(warnings)].forEach(message => {
+      addText(container, 'li', message);
     });
 
-    warnings.classList.toggle(
+    container.classList.toggle(
       'hidden',
-      warningMessages.length === 0
+      warnings.length === 0
+    );
+  }
+
+
+  // =====================================================
+  // 22. MAIN MATCHING PROCESS
+  // =====================================================
+
+  function runMatching(event) {
+    const detail = event && event.detail ? event.detail : {};
+
+    const text = $('ocr-text').value.trim();
+    const position = $('analysis-position').value.trim();
+    const region = $('analysis-region').value;
+
+    if (text.length < 20) {
+      showToast('Teks lowongan belum cukup untuk dianalisis.');
+      return;
+    }
+
+    const requirements = splitRequirements(text);
+    const track = detectJobFamily(position, text);
+
+    let results = Object.keys(TRACKS).map(key =>
+      scoreTrack(
+        key,
+        position,
+        text,
+        requirements.must
+      )
     );
 
-    $('match-reasons').innerHTML = '';
+    // For unsupported/specialist roles, show only genuine
+    // transferable profiles and never force a match.
+    if (
+      track === 'NOT_DIRECTLY_COVERED' ||
+      track === 'UNCERTAIN'
+    ) {
+      results = results
+        .sort((a, b) =>
+          b.directCount - a.directCount ||
+          b.partialCount - a.partialCount
+        )
+        .filter(item =>
+          item.directCount + item.partialCount > 0
+        )
+        .slice(0, 2);
+    } else {
+      results = results.sort((a, b) => {
+        const rank = item => {
+          const level = recommendationLevel(item, track);
 
-    results.slice(0, 1).forEach(item => {
-      item.matchedEvidence.slice(0, 5).forEach(evidence => {
+          if (level === 'strong-alignment') return 4;
+          if (level === 'potential-with-gaps') return 3;
+          if (level === 'potential-alignment') return 2;
+          return 1;
+        };
+
+        return rank(b) - rank(a) ||
+          b.directCount - a.directCount;
+      });
+    }
+
+    const assessmentTrack =
+      track === 'NOT_DIRECTLY_COVERED' ||
+      track === 'UNCERTAIN'
+        ? (results[0] ? results[0].track : 'GENERAL_AFFAIRS')
+        : track;
+
+    // Must-have requirements.
+    renderRequirementList(
+      'must-have-results',
+      'must-have-count',
+      requirements.must,
+      assessmentTrack
+    );
+
+    // Preferred qualifications.
+    renderRequirementList(
+      'preferred-results',
+      'preferred-count',
+      requirements.preferred,
+      assessmentTrack
+    );
+
+    // Responsibility comparison.
+    renderDutyList(
+      requirements.duties,
+      assessmentTrack
+    );
+
+    // Detected family.
+    $('detected-track').textContent =
+      track === 'NOT_DIRECTLY_COVERED'
+        ? 'Outside registered CV tracks'
+        : track === 'UNCERTAIN'
+          ? 'Uncertain — manual review required'
+          : TRACKS[track].label;
+
+    // Recommendations and overall result.
+    renderRecommendations(results, region, track);
+
+    renderOverallRecommendation(track, results);
+
+    renderWarnings(track, region, requirements);
+
+    // Explain the top recommendation.
+    const reasonContainer = $('match-reasons');
+
+    reasonContainer.replaceChildren();
+
+    if (results.length) {
+      const top = results[0];
+
+      top.matched.slice(0, 5).forEach(item => {
         addText(
-          $('match-reasons'),
+          reasonContainer,
           'li',
-          evidence.label + ': ' + evidence.evidence
+          item.label + ': ' + item.evidence
         );
       });
-    });
+
+      if (top.missing) {
+        addText(
+          reasonContainer,
+          'li',
+          top.missing +
+          ' mandatory requirement(s) are not evidenced.'
+        );
+      }
+
+      if (top.partialRequirements) {
+        addText(
+          reasonContainer,
+          'li',
+          top.partialRequirements +
+          ' mandatory requirement(s) have partial evidence.'
+        );
+      }
+    } else {
+      addText(
+        reasonContainer,
+        'li',
+        'No documented experience sufficiently matches the vacancy.'
+      );
+    }
+
+    // CRITICAL:
+    // CV selection remains empty until the user selects a file.
+    $('cv-override').value = '';
+
+    $('match-file').dataset.selected = '';
+
+    $('analysis-panel').classList.remove('hidden');
 
     $('analysis-panel').scrollIntoView({
       behavior: 'smooth',
       block: 'start'
     });
 
+    console.log('PMD MATCHING RESULT', {
+      vacancy: detail,
+      detectedTrack: track,
+      mandatory: requirements.must,
+      preferred: requirements.preferred,
+      responsibilities: requirements.duties,
+      recommendations: results
+    });
+
     showToast(
-      'CV matching selesai. Pilih CV final secara manual.'
+      'CV matching selesai. Silakan tinjau hasil dan pilih CV secara manual.'
     );
   }
 
 
   // =====================================================
-  // 17. INITIALIZATION AND EVENT HANDLERS
+  // 23. MANUAL CV SELECTION
   // =====================================================
 
-  function initializeMatcher() {
-    const analyzeButton = $('analyze-details-btn');
-    const reanalyzeButton = $('reanalyze-btn');
-    const cvSelector = $('cv-override');
+  function handleManualCVSelection() {
+    const id = $('cv-override').value;
 
-    if (
-      !analyzeButton ||
-      !reanalyzeButton ||
-      !cvSelector
-    ) {
-      console.error(
-        'CV Matcher: Required HTML elements not found.'
-      );
+    const selected = CVS[id];
+
+    if (!selected) {
+      $('match-file').textContent =
+        'No final CV selected yet.';
       return;
     }
 
-    // app.js registers its extraction handler first.
-    // This listener runs after those extracted fields are populated.
-    analyzeButton.addEventListener(
-      'click',
+    $('match-file').textContent =
+      'Your manual choice: ' +
+      selected.label +
+      ' · ' +
+      selected.filename;
+
+    const jobRegion = $('analysis-region').value;
+
+    if (
+      jobRegion &&
+      jobRegion !== 'OTHER' &&
+      selected.region !== jobRegion
+    ) {
+      showToast(
+        'Perhatian: wilayah CV berbeda dengan lokasi lowongan.'
+      );
+    }
+  }
+
+
+  // =====================================================
+  // 24. INITIALIZATION — SYNCHRONIZED WITH APP.JS
+  // =====================================================
+
+  document.addEventListener('DOMContentLoaded', () => {
+
+    // This is the key fix:
+    // app.js registers its DOMContentLoaded handler first.
+    // It fills all extracted fields and dispatches
+    // pmd:vacancy-extracted after extraction.
+    //
+    // We listen for that event instead of competing
+    // for the same button click.
+
+    document.addEventListener(
+      'pmd:vacancy-extracted',
       runMatching
     );
 
-    reanalyzeButton.addEventListener(
-      'click',
-      runMatching
-    );
+    const selector = $('cv-override');
 
-    cvSelector.addEventListener(
-      'change',
-      () => {
-        const selected = CVS[cvSelector.value];
+    if (selector) {
+      selector.addEventListener(
+        'change',
+        handleManualCVSelection
+      );
+    }
 
-        if (!selected) {
-          $('match-file').textContent =
-            'No final CV chosen yet.';
-          return;
-        }
-
-        $('match-file').textContent =
-          'Your manual choice: ' +
-          selected.label +
-          ' · ' +
-          selected.filename;
-
-        const jobRegion = $('analysis-region').value;
-
-        if (
-          jobRegion &&
-          jobRegion !== 'OTHER' &&
-          jobRegion !== selected.region
-        ) {
-          showToast(
-            'Perhatian: wilayah pada CV berbeda dengan lokasi lowongan.'
-          );
-        }
-      }
+    console.log(
+      'PMD CV Matcher v1.4.1 initialized.'
     );
 
     console.log(
-      'PMD CV Matcher v1.4.0 initialized successfully.'
+      'Matching will run after vacancy extraction completes.'
     );
-  }
 
-  function $(id) {
-    return document.getElementById(id);
-  }
+    console.log(
+      'Final CV selection is MANUAL.'
+    );
 
-  function showToast(message) {
-    const toast = $('toast');
+  });
 
-    if (!toast) return;
 
-    toast.textContent = message;
-    toast.classList.add('show');
+  // =====================================================
+  // 25. DEBUG ACCESS
+  // =====================================================
 
-    clearTimeout(showToast.timer);
-
-    showToast.timer = setTimeout(() => {
-      toast.classList.remove('show');
-    }, 3500);
-  }
-
-  // Provide access to CV definitions for diagnostics.
   window.PMD_CV_MATCHER = {
-    version: '1.4.0',
+    version: '1.4.1',
     cvs: CVS,
     tracks: TRACKS,
-    experience: EXPERIENCE
+    experience: EXPERIENCE,
+    education: EDUCATION
   };
 
 })();
