@@ -1,36 +1,26 @@
 
 /**
- * PMD_JOB_APPLICATION_ASSISTANT
- * VERSION 1.4.3
+ * PMD JOB APPLICATION ASSISTANT
+ * APP VERSION 1.4.4
  *
- * OCR + VACANCY EXTRACTION
- * Supports JPG, PNG and PDF.
+ * Complete OCR and vacancy extraction module.
+ * Supports JPG, JPEG, PNG and PDF.
  *
- * All DOM access uses getElementById.
- * No dependency on a global $ function.
- *
- * Does not send email or save applications.
+ * No AI API required.
+ * No email sending in this module.
  */
 
 (function () {
   'use strict';
 
-  // =====================================================
-  // GLOBAL DOM HELPER
-  // =====================================================
+  const VERSION = '1.4.4';
 
-  function byId(id) {
-    return document.getElementById(id);
-  }
+  // DOM helper: deliberately does not depend on jQuery.
+  const byId = id => document.getElementById(id);
 
-  // Expose helpers for compatibility and diagnostics.
+  window.PMD_APP_VERSION = VERSION;
   window.PMD_GET_ELEMENT = byId;
   window.$ = byId;
-  window.PMD_APP_VERSION = '1.4.3';
-
-  // =====================================================
-  // CONFIGURATION
-  // =====================================================
 
   const CONFIG = {
     MAX_FILE_SIZE: 10 * 1024 * 1024,
@@ -50,22 +40,95 @@
 
   let selectedFile = null;
   let worker = null;
-  let isProcessing = false;
+  let processing = false;
+
+  const $ = byId;
 
   // =====================================================
-  // ELEMENT ACCESS
+  // UTILITIES
   // =====================================================
 
-  const get = id => byId(id);
+  function showToast(message) {
+    const toast = $('toast');
+    if (!toast) return;
 
-  function required(id) {
-    const element = get(id);
+    toast.textContent = message;
+    toast.classList.add('show');
 
-    if (!element) {
-      console.error('Missing HTML element:', id);
+    clearTimeout(showToast.timer);
+
+    showToast.timer = setTimeout(() => {
+      toast.classList.remove('show');
+    }, 3500);
+  }
+
+  function updateProgress(message, percentage) {
+    const status = $('ocr-status');
+    const bar = $('ocr-progress-fill');
+
+    if (status) status.textContent = message;
+
+    if (bar && percentage !== undefined) {
+      bar.style.width =
+        Math.max(0, Math.min(100, percentage)) + '%';
+    }
+  }
+
+  function normalizeText(text) {
+    return String(text || '')
+      .replace(/\r\n?/g, '\n')
+      .replace(/[ \t]+\n/g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  }
+
+  function getLines(text) {
+    return normalizeText(text)
+      .split(/\n+/)
+      .map(x => x.trim())
+      .filter(Boolean);
+  }
+
+  function formatFileSize(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+
+    if (bytes < 1048576) {
+      return (bytes / 1024).toFixed(1) + ' KB';
     }
 
-    return element;
+    return (bytes / 1048576).toFixed(2) + ' MB';
+  }
+
+  function setField(id, value) {
+    const field = $(id);
+    if (!field || value === undefined || value === null) return;
+
+    if (field.tagName === 'SELECT') {
+      const normalized = String(value)
+        .toLowerCase()
+        .replace(/[_-]+/g, ' ')
+        .trim();
+
+      const option = Array.from(field.options).find(item => {
+        const optionValue = item.value
+          .toLowerCase()
+          .replace(/[_-]+/g, ' ')
+          .trim();
+
+        const optionText = item.textContent
+          .toLowerCase()
+          .replace(/[_-]+/g, ' ')
+          .trim();
+
+        return optionValue === normalized ||
+          optionText === normalized;
+      });
+
+      if (option) field.value = option.value;
+      return;
+    }
+
+    field.value = value;
   }
 
   // =====================================================
@@ -73,7 +136,7 @@
   // =====================================================
 
   function initialize() {
-    const ids = [
+    const required = [
       'vacancy-file',
       'file-preview',
       'file-name',
@@ -92,76 +155,30 @@
       'toast'
     ];
 
-    for (const id of ids) {
-      if (!required(id)) {
-        console.error('PMD initialization stopped.');
-        return;
-      }
+    const missing = required.filter(id => !$(id));
+
+    if (missing.length) {
+      console.error(
+        'PMD APP: Missing HTML elements:',
+        missing
+      );
+      return;
     }
 
-    bindFileEvents();
+    bindUploadEvents();
     bindOCRButtons();
     bindNavigation();
 
     console.log(
-      'PMD Job Application Assistant v1.4.3 ready.'
+      'PMD Job Application Assistant v' +
+      VERSION +
+      ' ready.'
     );
   }
 
   // =====================================================
-  // TOAST
+  // FILE VALIDATION
   // =====================================================
-
-  function showToast(message) {
-    const toast = get('toast');
-
-    if (!toast) return;
-
-    toast.textContent = message;
-    toast.classList.add('show');
-
-    clearTimeout(showToast.timer);
-
-    showToast.timer = setTimeout(() => {
-      toast.classList.remove('show');
-    }, 3500);
-  }
-
-  // =====================================================
-  // PROGRESS
-  // =====================================================
-
-  function updateProgress(message, percentage) {
-    const status = get('ocr-status');
-    const bar = get('ocr-progress-fill');
-
-    if (status) {
-      status.textContent = message;
-    }
-
-    if (bar && percentage !== undefined) {
-      const value = Math.max(
-        0,
-        Math.min(100, percentage)
-      );
-
-      bar.style.width = value + '%';
-    }
-  }
-
-  // =====================================================
-  // FILE UTILITIES
-  // =====================================================
-
-  function formatSize(bytes) {
-    if (bytes < 1024) return bytes + ' B';
-
-    if (bytes < 1048576) {
-      return (bytes / 1024).toFixed(1) + ' KB';
-    }
-
-    return (bytes / 1048576).toFixed(2) + ' MB';
-  }
 
   function validateFile(file) {
     if (!file) {
@@ -179,7 +196,7 @@
     if (!['jpg', 'jpeg', 'png', 'pdf'].includes(extension)) {
       return {
         valid: false,
-        message: 'Supported formats: JPG, PNG and PDF.'
+        message: 'Supported formats: JPG, JPEG, PNG and PDF.'
       };
     }
 
@@ -204,11 +221,11 @@
   }
 
   // =====================================================
-  // SELECT FILE
+  // UPLOAD HANDLING
   // =====================================================
 
   function selectFile(file) {
-    if (isProcessing) {
+    if (processing) {
       showToast('Please wait for OCR to finish.');
       return;
     }
@@ -222,44 +239,43 @@
 
     selectedFile = file;
 
-    get('file-name').textContent = file.name;
-    get('file-size').textContent = formatSize(file.size);
+    $('file-name').textContent = file.name;
+    $('file-size').textContent = formatFileSize(file.size);
 
-    get('file-preview').classList.remove('hidden');
+    $('file-preview').classList.remove('hidden');
 
-    get('analyze-btn').disabled = false;
-    get('analyze-btn').textContent =
-      'Analyze Job Vacancy →';
+    $('analyze-btn').disabled = false;
+    $('analyze-btn').textContent = 'Analyze Job Vacancy →';
 
-    get('ocr-result-panel').classList.add('hidden');
-    get('analysis-panel').classList.add('hidden');
+    $('ocr-result-panel').classList.add('hidden');
+    $('analysis-panel').classList.add('hidden');
 
-    get('ocr-text').value = '';
-    get('ocr-meta').textContent = 'No text extracted';
+    $('ocr-text').value = '';
+    $('ocr-meta').textContent = 'No text extracted';
 
-    get('analyze-details-btn').disabled = true;
+    $('analyze-details-btn').disabled = true;
+
+    if ($('verify-contacts')) {
+      $('verify-contacts').checked = false;
+    }
 
     window.PMD_EXTRACTION_WARNINGS = [];
+
+    window.PMD_LAST_VACANCY = null;
 
     updateProgress('Waiting for OCR process...', 0);
 
     showToast('File successfully selected.');
   }
 
-  // =====================================================
-  // FILE EVENTS
-  // =====================================================
-
-  function bindFileEvents() {
-    const input = get('vacancy-file');
-    const upload = get('upload-area');
-    const remove = get('remove-file');
-
-    input.addEventListener('change', event => {
+  function bindUploadEvents() {
+    $('vacancy-file').addEventListener('change', event => {
       if (event.target.files[0]) {
         selectFile(event.target.files[0]);
       }
     });
+
+    const upload = $('upload-area');
 
     upload.addEventListener('dragover', event => {
       event.preventDefault();
@@ -272,7 +288,6 @@
 
     upload.addEventListener('drop', event => {
       event.preventDefault();
-
       upload.classList.remove('drag-active');
 
       if (event.dataTransfer.files[0]) {
@@ -280,20 +295,21 @@
       }
     });
 
-    remove.addEventListener('click', async () => {
-      if (isProcessing) {
+    $('remove-file').addEventListener('click', async () => {
+      if (processing) {
         showToast('Please wait for OCR to finish.');
         return;
       }
 
       selectedFile = null;
-      input.value = '';
 
-      get('file-preview').classList.add('hidden');
-      get('ocr-result-panel').classList.add('hidden');
-      get('analysis-panel').classList.add('hidden');
+      $('vacancy-file').value = '';
 
-      get('analyze-btn').disabled = true;
+      $('file-preview').classList.add('hidden');
+      $('ocr-result-panel').classList.add('hidden');
+      $('analysis-panel').classList.add('hidden');
+
+      $('analyze-btn').disabled = true;
 
       await cleanupWorker();
 
@@ -302,7 +318,7 @@
   }
 
   // =====================================================
-  // TESSERACT WORKER
+  // OCR ENGINE
   // =====================================================
 
   async function createWorker() {
@@ -327,13 +343,11 @@
         logger: message => {
           if (message.status === 'recognizing text') {
             updateProgress(
-              'Reading text...',
+              'Reading vacancy text...',
               (message.progress || 0) * 100
             );
           } else if (message.status) {
-            updateProgress(
-              'OCR: ' + message.status
-            );
+            updateProgress('OCR: ' + message.status);
           }
         }
       }
@@ -359,14 +373,14 @@
   async function prepareImage(file) {
     const bitmap = await createImageBitmap(file);
 
-    const largest = Math.max(
+    const maxDimension = Math.max(
       bitmap.width,
       bitmap.height
     );
 
     const scale = Math.min(
       2,
-      CONFIG.MAX_IMAGE_DIMENSION / largest
+      CONFIG.MAX_IMAGE_DIMENSION / maxDimension
     );
 
     const canvas = document.createElement('canvas');
@@ -440,21 +454,22 @@
       data: new Uint8Array(buffer)
     }).promise;
 
-    const pages = Math.min(
+    const totalPages = Math.min(
       pdf.numPages,
       CONFIG.MAX_PDF_PAGES
     );
 
     const output = [];
 
-    let scannedPages = 0;
     let digitalPages = 0;
+    let scannedPages = 0;
     let confidenceTotal = 0;
 
-    for (let number = 1; number <= pages; number++) {
+    for (let number = 1; number <= totalPages; number++) {
       updateProgress(
-        'Processing PDF page ' + number + ' of ' + pages,
-        ((number - 1) / pages) * 100
+        'Processing PDF page ' + number +
+        ' of ' + totalPages,
+        ((number - 1) / totalPages) * 100
       );
 
       const page = await pdf.getPage(number);
@@ -507,11 +522,11 @@
       }
     }
 
-    if (pdf.numPages > pages) {
+    if (pdf.numPages > totalPages) {
       output.push(
-        '[Only the first ' + pages +
+        '[Only the first ' + totalPages +
         ' of ' + pdf.numPages +
-        ' PDF pages were processed.]'
+        ' pages were processed.]'
       );
     }
 
@@ -523,15 +538,11 @@
         : 100,
 
       source: 'PDF extraction + OCR',
-      pagesProcessed: pages,
+      pagesProcessed: totalPages,
       scannedPages,
       digitalPages
     };
   }
-
-  // =====================================================
-  // CLEANUP WORKER
-  // =====================================================
 
   async function cleanupWorker() {
     if (!worker) return;
@@ -551,7 +562,7 @@
   // =====================================================
 
   async function runOCR() {
-    if (!selectedFile || isProcessing) return;
+    if (!selectedFile || processing) return;
 
     const validation = validateFile(selectedFile);
 
@@ -560,22 +571,20 @@
       return;
     }
 
-    isProcessing = true;
+    processing = true;
 
-    const button = get('analyze-btn');
+    $('analyze-btn').disabled = true;
+    $('remove-file').disabled = true;
 
-    button.disabled = true;
-    button.textContent = 'Processing OCR...';
+    $('analyze-btn').textContent = 'Processing OCR...';
 
-    get('remove-file').disabled = true;
+    $('ocr-result-panel').classList.remove('hidden');
+    $('analysis-panel').classList.add('hidden');
 
-    get('ocr-result-panel').classList.remove('hidden');
-    get('analysis-panel').classList.add('hidden');
+    $('ocr-text').value = '';
+    $('ocr-meta').textContent = 'Processing...';
 
-    get('ocr-text').value = '';
-    get('ocr-meta').textContent = 'Processing...';
-
-    get('analyze-details-btn').disabled = true;
+    $('analyze-details-btn').disabled = true;
 
     try {
       const result = validation.extension === 'pdf'
@@ -590,7 +599,7 @@
         );
       }
 
-      get('ocr-text').value = text;
+      $('ocr-text').value = text;
 
       let metadata =
         result.source +
@@ -598,134 +607,54 @@
         result.confidence.toFixed(1) +
         '%';
 
-      if (result.pagesProcessed) {
-        metadata +=
-          ' · ' + result.pagesProcessed + ' pages';
-      }
+      metadata +=
+        ' · ' + result.pagesProcessed + ' page(s)';
 
       if (typeof result.scannedPages === 'number') {
         metadata +=
-          ' · ' + result.scannedPages +
-          ' scanned · ' + result.digitalPages +
-          ' digital';
+          ' · ' + result.scannedPages + ' scanned' +
+          ' · ' + result.digitalPages + ' digital';
       }
 
-      get('ocr-meta').textContent = metadata;
+      $('ocr-meta').textContent = metadata;
 
       updateProgress(
-        'OCR completed. Review the extracted text below.',
+        'OCR completed. Review and correct extracted text.',
         100
       );
 
-      get('analyze-details-btn').disabled = false;
+      $('analyze-details-btn').disabled = false;
 
-      showToast(
-        'OCR completed. Review and correct the text.'
-      );
+      showToast('OCR completed. Review the extracted text.');
 
-      get('ocr-result-panel').scrollIntoView({
+      $('ocr-result-panel').scrollIntoView({
         behavior: 'smooth',
         block: 'start'
       });
 
     } catch (error) {
-      console.error('OCR ERROR:', error);
+      console.error('PMD OCR ERROR:', error);
 
-      updateProgress(
-        'OCR failed: ' + error.message
-      );
+      updateProgress('OCR failed: ' + error.message);
 
-      get('ocr-meta').textContent = 'Processing failed';
+      $('ocr-meta').textContent = 'Processing failed';
 
-      showToast(
-        'OCR error: ' + error.message
-      );
+      showToast('OCR failed: ' + error.message);
 
     } finally {
       await cleanupWorker();
 
-      isProcessing = false;
+      processing = false;
 
-      button.disabled = false;
-      button.textContent = 'Analyze Job Vacancy →';
+      $('analyze-btn').disabled = false;
+      $('remove-file').disabled = false;
 
-      get('remove-file').disabled = false;
-    }
-  }
-
-  function normalizeText(text) {
-    return String(text || '')
-      .replace(/\r/g, '\n')
-      .replace(/[ \t]+\n/g, '\n')
-      .replace(/\n{3,}/g, '\n\n')
-      .trim();
-  }
-
-  // =====================================================
-  // BUTTON EVENTS
-  // =====================================================
-
-  function bindOCRButtons() {
-    get('analyze-btn').addEventListener(
-      'click',
-      runOCR
-    );
-
-    get('copy-ocr-btn').addEventListener(
-      'click',
-      copyOCRText
-    );
-
-    get('analyze-details-btn').addEventListener(
-      'click',
-      analyzeVacancy
-    );
-
-    if (get('reanalyze-btn')) {
-      get('reanalyze-btn').addEventListener(
-        'click',
-        analyzeVacancy
-      );
-    }
-
-    bindContactVerification();
-  }
-
-  // =====================================================
-  // COPY OCR TEXT
-  // =====================================================
-
-  async function copyOCRText() {
-    const text = get('ocr-text').value;
-
-    if (!text.trim()) {
-      showToast('No text available to copy.');
-      return;
-    }
-
-    try {
-      if (navigator.clipboard && window.isSecureContext) {
-        await navigator.clipboard.writeText(text);
-      } else {
-        const textarea = get('ocr-text');
-
-        textarea.focus();
-        textarea.select();
-
-        if (!document.execCommand('copy')) {
-          throw new Error('Copy command failed.');
-        }
-      }
-
-      showToast('OCR text copied.');
-
-    } catch (error) {
-      showToast('Copy failed. Please copy manually.');
+      $('analyze-btn').textContent = 'Analyze Job Vacancy →';
     }
   }
 
   // =====================================================
-  // BASIC TEXT EXTRACTION
+  // TEXT MATCHING HELPERS
   // =====================================================
 
   function firstMatch(text, patterns) {
@@ -740,13 +669,6 @@
     return '';
   }
 
-  function lines(text) {
-    return normalizeText(text)
-      .split(/\n+/)
-      .map(x => x.trim())
-      .filter(Boolean);
-  }
-
   // =====================================================
   // COMPANY EXTRACTION
   // =====================================================
@@ -758,7 +680,7 @@
 
     if (explicit) return explicit;
 
-    for (const line of lines(text)) {
+    for (const line of getLines(text)) {
       const match = line.match(
         /\bPT\.?\s+[A-Z][A-Za-z0-9&.'-]*(?:\s+[A-Z][A-Za-z0-9&.'-]*){0,5}/
       );
@@ -766,8 +688,6 @@
       if (match) return match[0].trim();
     }
 
-    // Do not treat a recruiter name or email domain
-    // as the employer without direct evidence.
     return '';
   }
 
@@ -776,7 +696,7 @@
   // =====================================================
 
   function extractPosition(text) {
-    const known = [
+    const titles = [
       'General Affairs Manager',
       'General Affairs Supervisor',
       'General Affairs Officer',
@@ -797,18 +717,18 @@
       'Facility Management Officer'
     ];
 
-    for (const title of known) {
+    for (const title of titles) {
       const escaped = title.replace(
         /[.*+?^${}()|[\]\\]/g,
         '\\$&'
       );
 
-      const regex = new RegExp(
+      const pattern = new RegExp(
         '\\b' + escaped + '\\b',
         'i'
       );
 
-      if (regex.test(text)) {
+      if (pattern.test(text)) {
         return title;
       }
     }
@@ -855,7 +775,7 @@
   }
 
   // =====================================================
-  // LANGUAGE DETECTION
+  // LANGUAGE EXTRACTION
   // =====================================================
 
   function detectLanguage(text) {
@@ -953,11 +873,11 @@
       /pendidikan/i
     ];
 
-    const found = lines(text).filter(line =>
-      patterns.some(pattern => pattern.test(line))
-    );
-
-    return [...new Set(found)].slice(0, 5).join(' | ');
+    return [...new Set(
+      getLines(text).filter(line =>
+        patterns.some(pattern => pattern.test(line))
+      )
+    )].slice(0, 5).join(' | ');
   }
 
   // =====================================================
@@ -968,46 +888,34 @@
     const valid = [];
     const suspicious = [];
 
-    const regex =
+    const emailPattern =
       /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/ig;
 
-    for (let line of lines(text)) {
+    for (const line of getLines(text)) {
       if (!line.includes('@')) continue;
-
-      line = line
-        .replace(
-          /^.*?(?:send.*?to|e-mail|email|contact)\s*[:\-]?\s*/i,
-          ''
-        )
-        .trim();
 
       const atIndex = line.indexOf('@');
 
-      if (atIndex < 0) continue;
+      const left = line.slice(0, atIndex).trim();
 
-      const localPart = line.slice(0, atIndex).trim();
-
-      // Protect against OCR that inserts a space inside an address.
-      // Never invent missing punctuation.
-      if (/\s/.test(localPart)) {
+      // A space inside the email local part is suspicious.
+      if (/\s/.test(left)) {
         suspicious.push(line);
         continue;
       }
 
-      const found = line.match(regex) || [];
+      const matches = line.match(emailPattern) || [];
 
-      if (!found.length) {
+      if (!matches.length) {
         suspicious.push(line);
         continue;
       }
 
-      found.forEach(address => {
-        const email = address.trim();
-
+      matches.forEach(address => {
         if (
-          /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(email)
+          /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(address)
         ) {
-          valid.push(email);
+          valid.push(address.trim());
         } else {
           suspicious.push(line);
         }
@@ -1024,7 +932,7 @@
   // APPLICATION LINK
   // =====================================================
 
-  function extractLink(text) {
+  function extractApplicationLink(text) {
     const match = text.match(
       /(?:https?:\/\/|www\.|bit\.ly\/|forms\.gle\/|s\.id\/)[^\s<>"')]+/i
     );
@@ -1038,11 +946,8 @@
   // APPLICATION CHANNEL
   // =====================================================
 
-  function detectChannel(text, contacts, link) {
-    if (
-      contacts.valid.length ||
-      contacts.suspicious.length
-    ) {
+  function detectChannel(text, emails, link) {
+    if (emails.valid.length || emails.suspicious.length) {
       return 'EMAIL';
     }
 
@@ -1094,14 +999,14 @@
     };
 
     return Object.entries(dictionary)
-      .filter(([label, terms]) =>
+      .filter(([, terms]) =>
         terms.some(term => value.includes(term))
       )
       .map(([label]) => label);
   }
 
   // =====================================================
-  // EXTRACTION WARNINGS
+  // WARNINGS
   // =====================================================
 
   function buildWarnings(data) {
@@ -1109,49 +1014,37 @@
 
     if (!data.company) {
       warnings.push(
-        'Company name was not identified confidently. Enter it manually using the original job posting.'
+        'Company name was not identified confidently. Enter it manually from the original vacancy.'
       );
     }
 
     if (!data.position) {
       warnings.push(
-        'Job title was not identified confidently. Enter it manually.'
+        'Position was not identified. Enter it manually.'
       );
     }
 
     if (!data.location) {
       warnings.push(
-        'Job location was not detected. Choose the CV region manually.'
+        'Job location was not detected. Select the CV region manually.'
       );
     }
 
     if (data.language === 'UNKNOWN') {
       warnings.push(
-        'Application language is uncertain. Choose it manually.'
+        'Application language is uncertain. Choose manually.'
       );
     }
 
-    if (data.contacts.suspicious.length) {
+    if (data.emails.suspicious.length) {
       warnings.push(
-        'Some contact lines contain suspicious OCR text. Verify them against the original posting.'
+        'Some contact text contains suspicious OCR characters. Verify against the original vacancy.'
       );
     }
 
-    if (
-      data.channel === 'UNKNOWN' &&
-      !data.link
-    ) {
+    if (data.channel === 'UNKNOWN') {
       warnings.push(
         'Application channel was not identified.'
-      );
-    }
-
-    if (
-      data.channel === 'QR_CODE' &&
-      !data.link
-    ) {
-      warnings.push(
-        'QR destination has not been decoded. Verify the QR code manually.'
       );
     }
 
@@ -1159,19 +1052,21 @@
   }
 
   // =====================================================
-  // DISPLAY SKILLS
+  // RENDER SKILLS
   // =====================================================
 
   function renderSkills(skills) {
-    const container = get('analysis-skills');
+    const container = $('analysis-skills');
+
+    if (!container) return;
 
     container.replaceChildren();
 
     if (!skills.length) {
-      const note = document.createElement('span');
-      note.className = 'analysis-help';
-      note.textContent = 'No specific skills detected.';
-      container.appendChild(note);
+      const label = document.createElement('span');
+      label.className = 'analysis-help';
+      label.textContent = 'No specific skills detected.';
+      container.appendChild(label);
       return;
     }
 
@@ -1184,97 +1079,96 @@
   }
 
   // =====================================================
-  // POPULATE VACANCY FIELDS
-  // =====================================================
-
-  function setValue(id, value) {
-    const field = get(id);
-    if (field) field.value = value || '';
-  }
-
-  // =====================================================
-  // MAIN EXTRACTION ACTION
+  // MAIN VACANCY EXTRACTION
   // =====================================================
 
   function analyzeVacancy() {
-    const text = normalizeText(
-      get('ocr-text').value
-    );
+    const text = normalizeText($('ocr-text').value);
 
     if (text.length < 20) {
-      showToast(
-        'The extracted text is too short. Please review OCR.'
-      );
+      showToast('Vacancy text is too short. Review OCR.');
       return;
     }
 
-    const contacts = extractEmails(text);
-    const link = extractLink(text);
+    const emails = extractEmails(text);
+    const link = extractApplicationLink(text);
 
     const data = {
-      text: text,
+      text,
       company: extractCompany(text),
       position: extractPosition(text),
       location: extractLocation(text),
       language: detectLanguage(text),
       experience: extractExperience(text),
       education: extractEducation(text),
-      contacts: contacts,
-      link: link,
+      emails,
+      link,
+      channel: '',
       skills: extractSkills(text)
     };
 
     data.channel = detectChannel(
       text,
-      contacts,
+      emails,
       link
     );
 
-    const location = normalizeText(data.location);
-
-    const region = /jakarta/i.test(location)
+    const region = /jakarta/i.test(data.location)
       ? 'JAKARTA'
-      : /karawang/i.test(location)
+      : /karawang/i.test(data.location)
         ? 'KARAWANG'
-        : location
+        : data.location
           ? 'OTHER'
           : '';
 
     data.region = region;
 
-    // Populate all fields BEFORE triggering the matcher.
+    // Populate fields before the matcher receives its event.
 
-    setValue('analysis-company', data.company);
-    setValue('analysis-position', data.position);
-    setValue('analysis-location', data.location);
-    setValue('analysis-region', region);
-    setValue('analysis-language', data.language);
-    setValue('analysis-experience', data.experience);
-    setValue('analysis-education', data.education);
-    setValue('analysis-channel', data.channel);
+    setField('analysis-company', data.company);
+    setField('analysis-position', data.position);
+    setField('analysis-location', data.location);
 
-    setValue(
+    if (region) {
+      setField('analysis-region', region);
+    }
+
+    setField('analysis-language', data.language);
+    setField('analysis-experience', data.experience);
+    setField('analysis-education', data.education);
+    setField('analysis-channel', data.channel);
+
+    setField(
       'analysis-emails',
-      contacts.valid.join('\n')
+      emails.valid.join('\n')
     );
 
-    setValue(
+    setField(
       'analysis-suspects',
-      contacts.suspicious.join('\n')
+      emails.suspicious.join('\n')
     );
 
-    setValue('analysis-apply-link', link);
+    setField(
+      'analysis-apply-link',
+      link
+    );
 
     renderSkills(data.skills);
 
-    get('verify-contacts').checked = false;
+    if ($('verify-contacts')) {
+      $('verify-contacts').checked = false;
+    }
 
     window.PMD_EXTRACTION_WARNINGS =
       buildWarnings(data);
 
-    get('analysis-panel').classList.remove('hidden');
+    window.PMD_LAST_VACANCY = data;
 
-    // KEY: matcher is called only after the fields are populated.
+    $('analysis-panel').classList.remove('hidden');
+
+    // This event is the single main trigger for CV matching.
+    // It fires only after all vacancy fields have been populated.
+
     document.dispatchEvent(
       new CustomEvent('pmd:vacancy-extracted', {
         detail: data
@@ -1286,11 +1180,9 @@
       data
     );
 
-    showToast(
-      'Vacancy extraction completed.'
-    );
+    showToast('Vacancy information extracted successfully.');
 
-    get('analysis-panel').scrollIntoView({
+    $('analysis-panel').scrollIntoView({
       behavior: 'smooth',
       block: 'start'
     });
@@ -1301,26 +1193,26 @@
   // =====================================================
 
   function bindContactVerification() {
-    const checkbox = get('verify-contacts');
+    const checkbox = $('verify-contacts');
+
+    if (!checkbox) return;
 
     checkbox.addEventListener('change', event => {
       if (!event.target.checked) return;
 
-      const addresses = get('analysis-emails')
-        .value
-        .split(/[\n;,]+/)
+      const addresses = $('analysis-emails')
+        .value.split(/[\n;,]+/)
         .map(x => x.trim())
         .filter(Boolean);
 
-      const suspects = get('analysis-suspects')
-        .value
-        .trim();
+      const suspicious = $('analysis-suspects')
+        .value.trim();
 
       const invalid = addresses.filter(address =>
         !/^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(address)
       );
 
-      if (suspects || invalid.length) {
+      if (suspicious || invalid.length) {
         event.target.checked = false;
 
         showToast(
@@ -1331,22 +1223,70 @@
       }
 
       if (
-        get('analysis-channel').value === 'EMAIL' &&
-        addresses.length === 0
+        $('analysis-channel').value.toLowerCase() === 'email' &&
+        !addresses.length
       ) {
         event.target.checked = false;
 
-        showToast(
-          'No valid email address is available.'
-        );
-
+        showToast('No valid email address found.');
         return;
       }
 
       showToast(
-        'Contact information confirmed for this session. No email sent.'
+        'Contact verified for this session. No email was sent.'
       );
     });
+  }
+
+  // =====================================================
+  // OCR BUTTONS
+  // =====================================================
+
+  function bindOCRButtons() {
+    $('analyze-btn').addEventListener('click', runOCR);
+
+    $('copy-ocr-btn').addEventListener('click', async () => {
+      const text = $('ocr-text').value;
+
+      if (!text.trim()) {
+        showToast('No text to copy.');
+        return;
+      }
+
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(text);
+        } else {
+          const textarea = $('ocr-text');
+
+          textarea.focus();
+          textarea.select();
+
+          if (!document.execCommand('copy')) {
+            throw new Error('Copy failed');
+          }
+        }
+
+        showToast('OCR text copied.');
+
+      } catch (error) {
+        showToast('Copy failed. Please copy manually.');
+      }
+    });
+
+    $('analyze-details-btn').addEventListener(
+      'click',
+      analyzeVacancy
+    );
+
+    if ($('reanalyze-btn')) {
+      $('reanalyze-btn').addEventListener(
+        'click',
+        analyzeVacancy
+      );
+    }
+
+    bindContactVerification();
   }
 
   // =====================================================
@@ -1363,36 +1303,39 @@
     };
 
     function goToUpload() {
-      get('upload-section').scrollIntoView({
-        behavior: 'smooth',
-        block: 'center'
-      });
+      if ($('upload-section')) {
+        $('upload-section').scrollIntoView({
+          behavior: 'smooth',
+          block: 'center'
+        });
 
-      showToast('Upload your job vacancy.');
+        showToast('Upload your job vacancy.');
+      }
     }
 
     document.querySelectorAll('.nav-item').forEach(item => {
       item.addEventListener('click', () => {
-        document.querySelectorAll('.nav-item')
-          .forEach(nav => nav.classList.remove('active'));
+        document.querySelectorAll('.nav-item').forEach(nav => {
+          nav.classList.remove('active');
+        });
 
         item.classList.add('active');
 
         const section = item.dataset.section;
         const label = names[section] || 'Dashboard';
 
-        if (get('page-title')) {
-          get('page-title').textContent = label;
+        if ($('page-title')) {
+          $('page-title').textContent = label;
         }
 
-        if (get('breadcrumb')) {
-          get('breadcrumb').textContent = label;
+        if ($('breadcrumb')) {
+          $('breadcrumb').textContent = label;
         }
 
         if (section === 'new-application') {
           goToUpload();
-        } else if (section === 'tracker') {
-          get('history-section').scrollIntoView({
+        } else if (section === 'tracker' && $('history-section')) {
+          $('history-section').scrollIntoView({
             behavior: 'smooth'
           });
         } else if (section === 'dashboard') {
@@ -1408,22 +1351,14 @@
       });
     });
 
-    if (get('new-application-btn')) {
-      get('new-application-btn').addEventListener(
-        'click',
-        goToUpload
-      );
-    }
+    ['new-application-btn', 'start-applying-btn'].forEach(id => {
+      if ($(id)) {
+        $(id).addEventListener('click', goToUpload);
+      }
+    });
 
-    if (get('start-applying-btn')) {
-      get('start-applying-btn').addEventListener(
-        'click',
-        goToUpload
-      );
-    }
-
-    if (get('view-all-btn')) {
-      get('view-all-btn').addEventListener('click', () => {
+    if ($('view-all-btn')) {
+      $('view-all-btn').addEventListener('click', () => {
         showToast(
           'Application Tracker is not connected to a database yet.'
         );
@@ -1432,7 +1367,7 @@
   }
 
   // =====================================================
-  // START
+  // START APP
   // =====================================================
 
   if (document.readyState === 'loading') {
