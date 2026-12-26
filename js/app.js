@@ -1,26 +1,34 @@
 
 /**
  * PMD_JOB_APPLICATION_ASSISTANT
- * FRONTEND + OCR + VACANCY ANALYZER + RULE-BASED CV MATCHING
- * Version 1.3.0
+ * VERSION 1.4.1
+ * OCR + VACANCY EXTRACTION
  *
- * Browser-only processing. This file does not send email,
- * save applications, or upload vacancy text to a server.
+ * Matching is handled by js/cv-matcher.js.
+ * No email is sent by this file.
  */
 
 'use strict';
 
 document.addEventListener('DOMContentLoaded', () => {
+
   const $ = id => document.getElementById(id);
 
   const CONFIG = {
-    maxFileBytes: 10 * 1024 * 1024,
+    maxFileSize: 10 * 1024 * 1024,
     maxPdfPages: 5,
-    ocrLanguage: 'eng+ind',
+    language: 'eng+ind',
     maxImageDimension: 2600,
-    tesseractWorker: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',
-    tesseractCore: 'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.0.0',
-    tesseractLang: 'https://tessdata.projectnaptha.com/4.0.0'
+    imageScale: 2,
+
+    workerPath:
+      'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',
+
+    corePath:
+      'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.0.0',
+
+    langPath:
+      'https://tessdata.projectnaptha.com/4.0.0'
   };
 
   const el = {
@@ -31,19 +39,21 @@ document.addEventListener('DOMContentLoaded', () => {
     uploadArea: $('upload-area'),
     analyzeButton: $('analyze-btn'),
     removeButton: $('remove-file'),
+
     ocrPanel: $('ocr-result-panel'),
     ocrStatus: $('ocr-status'),
     ocrProgress: $('ocr-progress-fill'),
     ocrText: $('ocr-text'),
     ocrMeta: $('ocr-meta'),
     copyButton: $('copy-ocr-btn'),
+
     analyzeDetails: $('analyze-details-btn'),
+    reanalyze: $('reanalyze-btn'),
     analysisPanel: $('analysis-panel'),
+
     toast: $('toast'),
-    pageTitle: $('page-title'),
-    breadcrumb: $('breadcrumb'),
-    history: $('history-section'),
-    uploadSection: $('upload-section')
+    uploadSection: $('upload-section'),
+    history: $('history-section')
   };
 
   const requiredIds = [
@@ -56,217 +66,78 @@ document.addEventListener('DOMContentLoaded', () => {
 
   for (const id of requiredIds) {
     if (!el[id]) {
-      console.error('Missing required page element:', id);
+      console.error('Missing HTML element:', id);
       return;
     }
   }
 
   let selectedFile = null;
-  let isProcessing = false;
+  let processing = false;
   let worker = null;
 
-  const CV_FILES = {
-    CV01: {
-      type: 'DATA_ANALYST',
-      region: 'JAKARTA',
-      label: 'Data Analyst — Jakarta',
-      file: 'CV Data Analyst-Andriyana Abdullah Aziz.pdf'
-    },
-    CV02: {
-      type: 'ADMINISTRATION',
-      region: 'JAKARTA',
-      label: 'Administration — Jakarta',
-      file: 'CV ADM Jkt_Andriyana Abdullah Aziz.pdf'
-    },
-    CV03: {
-      type: 'ADMINISTRATION',
-      region: 'KARAWANG',
-      label: 'Administration — Karawang',
-      file: 'CV ADM Krw-Andriyana Abdullah Aziz.pdf'
-    },
-    CV04: {
-      type: 'GENERAL_AFFAIRS',
-      region: 'JAKARTA',
-      label: 'General Affairs — Jakarta',
-      file: 'CV GA Jkt-Andriyana Abdullah Aziz.pdf'
-    },
-    CV05: {
-      type: 'GENERAL_AFFAIRS',
-      region: 'KARAWANG',
-      label: 'General Affairs — Karawang',
-      file: 'CV GA Krw-Andriyana Abdullah Aziz.pdf'
-    }
-  };
-
-  // Keyword profiles are based on the selected CV focus areas.
-  // They are screening hints only, not proof of a qualification.
-  const CV_PROFILES = {
-    DATA_ANALYST: {
-      label: 'Data Analyst',
-      titles: [
-        'data analyst',
-        'data analysis',
-        'data analytics',
-        'reporting analyst',
-        'business intelligence',
-        'data management',
-        'data reporting'
-      ],
-      skills: [
-        'excel',
-        'google sheets',
-        'google apps script',
-        'looker studio',
-        'data cleaning',
-        'data validation',
-        'database',
-        'forecasting',
-        'moving average',
-        'reporting',
-        'data visualization',
-        'procurement data',
-        'data processing'
-      ]
-    },
-    ADMINISTRATION: {
-      label: 'Administration',
-      titles: [
-        'administration',
-        'administrative',
-        'admin officer',
-        'admin staff',
-        'administration officer',
-        'office administrator',
-        'document controller',
-        'document control',
-        'records management',
-        'documentation staff'
-      ],
-      skills: [
-        'administration',
-        'administrative support',
-        'document management',
-        'documentation',
-        'filing',
-        'digital records',
-        'records management',
-        'database',
-        'data verification',
-        'procurement documentation',
-        'inventory records',
-        'operational reporting',
-        'microsoft office',
-        'excel',
-        'google sheets',
-        'sop'
-      ]
-    },
-    GENERAL_AFFAIRS: {
-      label: 'General Affairs',
-      titles: [
-        'general affairs',
-        'general affair',
-        'facility management',
-        'asset management',
-        'office management',
-        'workplace operations',
-        'ga administrator',
-        'ga officer'
-      ],
-      skills: [
-        'facility management',
-        'facilities',
-        'asset management',
-        'assets',
-        'vendor management',
-        'procurement',
-        'inventory',
-        'warehouse',
-        'maintenance',
-        'preventive maintenance',
-        'corrective maintenance',
-        'space utilization',
-        'event logistics',
-        'event management',
-        'workplace safety',
-        'k3',
-        'apar',
-        'meeting room',
-        'office operations',
-        'team coordination',
-        'excel'
-      ]
-    }
-  };
-
-  const SKILL_ALIASES = {
-    'Microsoft Excel': ['excel'],
-    'Microsoft Office': ['microsoft office', 'ms office'],
-    'Google Sheets': ['google sheets'],
-    'Google Apps Script': ['google apps script'],
-    'Looker Studio': ['looker studio', 'data studio'],
-    'VLOOKUP': ['vlookup'],
-    'XLOOKUP': ['xlookup'],
-    'Pivot Tables': ['pivot table', 'pivot tables'],
-    'CRM': ['crm', 'customer relationship management'],
-    'Customer Service': ['customer service', 'customer support'],
-    'Complaint Handling': ['complaint handling', 'complaints'],
-    'Asset Management': ['asset management', 'assets'],
-    'Facility Management': ['facility management', 'facilities'],
-    'Vendor Management': ['vendor management', 'vendors'],
-    'Procurement': ['procurement', 'purchasing'],
-    'Inventory Management': ['inventory', 'stock management'],
-    'Document Management': ['document management', 'documentation', 'filing'],
-    'Data Analysis': ['data analysis', 'data analytics'],
-    'Data Cleaning': ['data cleaning'],
-    'Data Validation': ['data validation'],
-    'Database Management': ['database administration', 'database management'],
-    'Forecasting': ['forecasting', 'moving average'],
-    'Reporting': ['reporting', 'reports'],
-    'Logistics': ['logistics'],
-    'Maintenance': ['maintenance'],
-    'Budget Control': ['budget control', 'budget management'],
-    'Warehouse Management': ['warehouse management', 'wms'],
-    'Event Management': ['event management', 'events'],
-    'Communication': ['communication'],
-    'Stakeholder Coordination': ['stakeholder', 'stakeholders'],
-    'Operational Support': ['operational support', 'operations support'],
-    'After-Sales Service': ['after-sales', 'after sales'],
-    'Customer Satisfaction': ['customer satisfaction', 'csi survey', 'satisfaction index']
-  };
+  // ==================================================
+  // 1. GENERAL UTILITIES
+  // ==================================================
 
   function showToast(message) {
     el.toast.textContent = message;
     el.toast.classList.add('show');
+
     clearTimeout(showToast.timer);
-    showToast.timer = setTimeout(
-      () => el.toast.classList.remove('show'),
-      3500
-    );
+
+    showToast.timer = setTimeout(() => {
+      el.toast.classList.remove('show');
+    }, 3500);
   }
 
-  function progress(message, percent) {
+  function updateProgress(message, percentage) {
     el.ocrStatus.textContent = message;
 
-    if (percent !== undefined) {
-      el.ocrProgress.style.width =
-        Math.max(0, Math.min(100, percent)) + '%';
+    if (percentage !== undefined) {
+      const value = Math.max(0, Math.min(100, percentage));
+      el.ocrProgress.style.width = value + '%';
     }
   }
 
-  function formatBytes(bytes) {
-    return bytes < 1024
-      ? bytes + ' B'
-      : bytes < 1048576
-        ? (bytes / 1024).toFixed(1) + ' KB'
-        : (bytes / 1048576).toFixed(2) + ' MB';
+  function formatFileSize(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+
+    if (bytes < 1024 * 1024) {
+      return (bytes / 1024).toFixed(1) + ' KB';
+    }
+
+    return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
   }
+
+  function normalize(text) {
+    return String(text || '')
+      .replace(/\r/g, '\n')
+      .replace(/[ \t]+\n/g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  }
+
+  function setField(id, value) {
+    const field = $(id);
+    if (field) field.value = value || '';
+  }
+
+  function splitLines(text) {
+    return normalize(text)
+      .split(/\n+/)
+      .map(x => x.trim())
+      .filter(Boolean);
+  }
+
+  // ==================================================
+  // 2. FILE VALIDATION
+  // ==================================================
 
   function validateFile(file) {
     if (!file) {
       return {
-        ok: false,
-        error: 'Pilih file terlebih dahulu.'
+        valid: false,
+        message: 'Pilih file terlebih dahulu.'
       };
     }
 
@@ -274,85 +145,63 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (!['jpg', 'jpeg', 'png', 'pdf'].includes(ext)) {
       return {
-        ok: false,
-        error: 'Format yang didukung: JPG, JPEG, PNG, PDF.'
+        valid: false,
+        message: 'Format yang didukung JPG, JPEG, PNG dan PDF.'
       };
     }
 
     if (!file.size) {
       return {
-        ok: false,
-        error: 'File kosong.'
+        valid: false,
+        message: 'File kosong.'
       };
     }
 
-    if (file.size > CONFIG.maxFileBytes) {
+    if (file.size > CONFIG.maxFileSize) {
       return {
-        ok: false,
-        error: 'Ukuran file maksimal 10 MB.'
+        valid: false,
+        message: 'Ukuran maksimal file adalah 10 MB.'
       };
     }
 
-    return { ok: true, ext };
-  }
-
-  function resetAnalysis() {
-    el.analysisPanel.classList.add('hidden');
-    el.analyzeDetails.disabled = true;
-
-    $('analysis-company').value = '';
-    $('analysis-position').value = '';
-    $('analysis-location').value = '';
-    $('analysis-region').value = '';
-    $('analysis-language').value = 'UNKNOWN';
-    $('analysis-experience').value = '';
-    $('analysis-education').value = '';
-    $('analysis-channel').value = 'UNKNOWN';
-    $('analysis-emails').value = '';
-    $('analysis-suspects').value = '';
-    $('analysis-apply-link').value = '';
-
-    $('verify-contacts').checked = false;
-    $('analysis-skills').replaceChildren();
-    $('analysis-warnings').replaceChildren();
-    $('analysis-warnings').classList.add('hidden');
-
-    $('match-category').textContent = 'Waiting for analysis';
-    $('match-file').textContent = 'No CV recommended yet.';
-    $('match-score').textContent = '—';
-    $('match-method').textContent = 'Rule-based comparison will be used.';
-    $('match-reasons').replaceChildren();
-    $('cv-override').value = '';
+    return {
+      valid: true,
+      extension: ext
+    };
   }
 
   function selectFile(file) {
-    if (isProcessing) {
-      return showToast('Tunggu sampai proses OCR selesai.');
+    if (processing) {
+      showToast('Tunggu proses OCR selesai.');
+      return;
     }
 
-    const validation = validateFile(file);
+    const result = validateFile(file);
 
-    if (!validation.ok) {
-      return showToast(validation.error);
+    if (!result.valid) {
+      showToast(result.message);
+      return;
     }
 
     selectedFile = file;
 
     el.fileName.textContent = file.name;
-    el.fileSize.textContent = formatBytes(file.size);
+    el.fileSize.textContent = formatFileSize(file.size);
 
     el.filePreview.classList.remove('hidden');
     el.analyzeButton.disabled = false;
     el.analyzeButton.textContent = 'Analyze Job Vacancy →';
 
     el.ocrPanel.classList.add('hidden');
+    el.analysisPanel.classList.add('hidden');
+
     el.ocrText.value = '';
     el.ocrMeta.textContent = 'No text extracted';
     el.analyzeDetails.disabled = true;
 
-    resetAnalysis();
+    window.PMD_EXTRACTION_WARNINGS = [];
 
-    progress('Waiting for OCR process...', 0);
+    updateProgress('Waiting for OCR process...', 0);
 
     showToast('File berhasil dipilih.');
   }
@@ -382,48 +231,55 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   el.removeButton.addEventListener('click', async () => {
-    if (isProcessing) {
-      return showToast('Tunggu OCR selesai.');
+    if (processing) {
+      showToast('Tunggu OCR selesai.');
+      return;
     }
 
     selectedFile = null;
+
     el.fileInput.value = '';
     el.filePreview.classList.add('hidden');
     el.analyzeButton.disabled = true;
     el.ocrPanel.classList.add('hidden');
-    el.ocrText.value = '';
-    el.analyzeDetails.disabled = true;
-
-    resetAnalysis();
+    el.analysisPanel.classList.add('hidden');
 
     await cleanupWorker();
 
     showToast('File dihapus.');
   });
 
+  // ==================================================
+  // 3. TESSERACT OCR WORKER
+  // ==================================================
+
   async function createWorker() {
     if (worker) return worker;
 
     if (!window.Tesseract) {
       throw new Error(
-        'Tesseract.js tidak termuat. Periksa koneksi internet/CDN.'
+        'Tesseract.js tidak termuat. Periksa koneksi internet.'
       );
     }
 
+    updateProgress('Initializing OCR engine...', 0);
+
     worker = await Tesseract.createWorker(
-      CONFIG.ocrLanguage,
+      CONFIG.language,
       1,
       {
-        workerPath: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',
-        corePath: CONFIG.tesseractCore,
-        langPath: CONFIG.tesseractLang,
+        workerPath: CONFIG.workerPath,
+        corePath: CONFIG.corePath,
+        langPath: CONFIG.langPath,
 
         logger: message => {
           if (message.status === 'recognizing text') {
-            const p = message.progress || 0;
-            progress('Membaca teks dengan OCR...', p * 100);
+            updateProgress(
+              'Reading image text...',
+              (message.progress || 0) * 100
+            );
           } else if (message.status) {
-            progress('OCR engine: ' + message.status);
+            updateProgress('OCR: ' + message.status);
           }
         }
       }
@@ -432,12 +288,20 @@ document.addEventListener('DOMContentLoaded', () => {
     return worker;
   }
 
+  // ==================================================
+  // 4. IMAGE PREPARATION
+  // ==================================================
+
   async function imageToCanvas(file) {
     const bitmap = await createImageBitmap(file);
-    const largest = Math.max(bitmap.width, bitmap.height);
+
+    const largest = Math.max(
+      bitmap.width,
+      bitmap.height
+    );
 
     const scale = Math.min(
-      2,
+      CONFIG.imageScale,
       CONFIG.maxImageDimension / largest
     );
 
@@ -457,7 +321,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     context.imageSmoothingEnabled = true;
     context.imageSmoothingQuality = 'high';
-    context.filter = 'contrast(1.08)';
+    context.filter = 'contrast(1.1)';
 
     context.drawImage(
       bitmap,
@@ -476,6 +340,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   async function recognizeCanvas(canvas) {
     const ocr = await createWorker();
+
     const result = await ocr.recognize(canvas);
 
     return {
@@ -484,10 +349,15 @@ document.addEventListener('DOMContentLoaded', () => {
     };
   }
 
+  // ==================================================
+  // 5. IMAGE OCR
+  // ==================================================
+
   async function processImage(file) {
-    progress('Preparing image for OCR...', 0);
+    updateProgress('Preparing image...', 0);
 
     const canvas = await imageToCanvas(file);
+
     const result = await recognizeCanvas(canvas);
 
     canvas.width = 0;
@@ -496,18 +366,21 @@ document.addEventListener('DOMContentLoaded', () => {
     return {
       text: result.text,
       confidence: result.confidence,
-      source: 'Image OCR'
+      source: 'Image OCR',
+      pagesProcessed: 1
     };
   }
 
+  // ==================================================
+  // 6. PDF OCR
+  // ==================================================
+
   async function processPdf(file) {
     if (!window.pdfjsLib) {
-      throw new Error(
-        'PDF.js tidak termuat. Periksa koneksi internet/CDN.'
-      );
+      throw new Error('PDF.js tidak berhasil dimuat.');
     }
 
-    progress('Opening PDF...', 0);
+    updateProgress('Opening PDF...', 0);
 
     const buffer = await file.arrayBuffer();
 
@@ -515,41 +388,40 @@ document.addEventListener('DOMContentLoaded', () => {
       data: new Uint8Array(buffer)
     }).promise;
 
-    const pagesToProcess = Math.min(
+    const limit = Math.min(
       pdf.numPages,
       CONFIG.maxPdfPages
     );
 
     const output = [];
-
-    let scannedPages = 0;
-    let digitalPages = 0;
+    let scanned = 0;
+    let digital = 0;
     let confidenceTotal = 0;
 
-    for (let n = 1; n <= pagesToProcess; n++) {
-      progress(
-        'Reading PDF page ' + n + ' of ' + pagesToProcess + '...',
-        ((n - 1) / pagesToProcess) * 100
+    for (let number = 1; number <= limit; number++) {
+      const page = await pdf.getPage(number);
+
+      updateProgress(
+        'Processing PDF page ' + number + ' of ' + limit,
+        ((number - 1) / limit) * 100
       );
 
-      const page = await pdf.getPage(n);
       const content = await page.getTextContent();
 
       const digitalText = content.items
         .map(item => item.str + (item.hasEOL ? '\n' : ' '))
         .join('')
-        .replace(/\s+/g, ' ')
         .trim();
 
       if (digitalText.replace(/\s/g, '').length >= 25) {
-        digitalPages++;
+        digital++;
 
         output.push(
-          '--- PAGE ' + n + ' (DIGITAL TEXT) ---\n' +
-          digitalText
+          '--- PAGE ' + number + ' ---\n' + digitalText
         );
+
       } else {
-        scannedPages++;
+        scanned++;
 
         const viewport = page.getViewport({ scale: 2 });
 
@@ -570,38 +442,33 @@ document.addEventListener('DOMContentLoaded', () => {
         confidenceTotal += result.confidence;
 
         output.push(
-          '--- PAGE ' + n + ' (SCANNED OCR) ---\n' +
-          result.text
+          '--- PAGE ' + number + ' ---\n' + result.text
         );
 
         canvas.width = 0;
         canvas.height = 0;
       }
-
-      progress(
-        'Processed PDF page ' + n + ' of ' + pagesToProcess,
-        (n / pagesToProcess) * 100
-      );
     }
 
     if (pdf.numPages > CONFIG.maxPdfPages) {
       output.push(
-        '[NOTE: PDF has ' + pdf.numPages +
-        ' pages. Only the first ' +
-        CONFIG.maxPdfPages + ' pages were processed.]'
+        '[Only the first ' +
+        CONFIG.maxPdfPages +
+        ' of ' +
+        pdf.numPages +
+        ' pages were processed.]'
       );
     }
 
     return {
       text: output.join('\n\n'),
-      confidence: scannedPages
-        ? confidenceTotal / scannedPages
+      confidence: scanned
+        ? confidenceTotal / scanned
         : 100,
-      source: 'PDF text extraction + scanned-page OCR',
-      scannedPages,
-      digitalPages,
-      pagesProcessed: pagesToProcess,
-      totalPages: pdf.numPages
+      source: 'PDF extraction + OCR',
+      pagesProcessed: limit,
+      digitalPages: digital,
+      scannedPages: scanned
     };
   }
 
@@ -614,71 +481,77 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       await oldWorker.terminate();
     } catch (error) {
-      console.warn('OCR worker cleanup:', error);
+      console.warn('Worker cleanup:', error);
     }
   }
 
-  async function runOcr() {
-    if (!selectedFile || isProcessing) return;
+  // ==================================================
+  // 7. RUN OCR
+  // ==================================================
+
+  async function runOCR() {
+    if (!selectedFile || processing) return;
 
     const validation = validateFile(selectedFile);
 
-    if (!validation.ok) {
-      return showToast(validation.error);
+    if (!validation.valid) {
+      showToast(validation.message);
+      return;
     }
 
-    isProcessing = true;
+    processing = true;
 
     el.analyzeButton.disabled = true;
     el.removeButton.disabled = true;
     el.analyzeButton.textContent = 'Processing OCR...';
 
     el.ocrPanel.classList.remove('hidden');
+    el.analysisPanel.classList.add('hidden');
+
     el.ocrText.value = '';
     el.ocrMeta.textContent = 'Processing...';
     el.analyzeDetails.disabled = true;
 
-    resetAnalysis();
-
     try {
-      const result = validation.ext === 'pdf'
+      const result = validation.extension === 'pdf'
         ? await processPdf(selectedFile)
         : await processImage(selectedFile);
 
-      if (!result.text.trim()) {
+      const text = normalize(result.text);
+
+      if (text.length < 10) {
         throw new Error(
-          'Tidak ada teks yang terbaca. Coba file dengan kualitas lebih baik.'
+          'Tidak ada teks yang berhasil dibaca.'
         );
       }
 
-      el.ocrText.value = result.text.trim();
+      el.ocrText.value = text;
 
-      let meta = result.source +
+      let metadata = result.source +
         ' · Confidence: ' +
         result.confidence.toFixed(1) + '%';
 
       if (result.pagesProcessed) {
-        meta += ' · ' +
-          result.pagesProcessed + '/' +
-          result.totalPages + ' halaman';
+        metadata +=
+          ' · ' + result.pagesProcessed + ' halaman';
       }
 
       if (typeof result.scannedPages === 'number') {
-        meta += ' · ' +
-          result.scannedPages + ' scan · ' +
-          result.digitalPages + ' digital';
+        metadata +=
+          ' · ' + result.scannedPages + ' scan' +
+          ' · ' + result.digitalPages + ' digital';
       }
 
-      el.ocrMeta.textContent = meta;
+      el.ocrMeta.textContent = metadata;
 
-      progress(
-        'OCR completed. Review and correct the extracted text below.',
+      updateProgress(
+        'OCR completed. Review and correct extracted text.',
         100
       );
 
       el.analyzeDetails.disabled = false;
 
-      showToast('OCR selesai. Periksa hasilnya sebelum analisis.');
+      showToast('OCR selesai. Silakan periksa hasilnya.');
 
       el.ocrPanel.scrollIntoView({
         behavior: 'smooth',
@@ -688,7 +561,9 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (error) {
       console.error('OCR error:', error);
 
-      progress('OCR failed: ' + error.message);
+      updateProgress(
+        'OCR failed: ' + error.message
+      );
 
       el.ocrMeta.textContent = 'Processing failed';
 
@@ -697,7 +572,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } finally {
       await cleanupWorker();
 
-      isProcessing = false;
+      processing = false;
 
       el.analyzeButton.disabled = false;
       el.removeButton.disabled = false;
@@ -705,170 +580,151 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  el.analyzeButton.addEventListener('click', runOcr);
+  el.analyzeButton.addEventListener('click', runOCR);
+
+  // ==================================================
+  // 8. COPY TEXT
+  // ==================================================
 
   el.copyButton.addEventListener('click', async () => {
-    if (!el.ocrText.value.trim()) {
-      return showToast('Belum ada teks untuk disalin.');
+    const text = el.ocrText.value;
+
+    if (!text.trim()) {
+      showToast('Belum ada teks untuk disalin.');
+      return;
     }
 
     try {
       if (navigator.clipboard && window.isSecureContext) {
-        await navigator.clipboard.writeText(el.ocrText.value);
+        await navigator.clipboard.writeText(text);
       } else {
         el.ocrText.focus();
         el.ocrText.select();
 
         if (!document.execCommand('copy')) {
-          throw new Error('Copy gagal');
+          throw new Error('Copy failed');
         }
       }
 
-      showToast('Teks OCR berhasil disalin.');
+      showToast('Teks berhasil disalin.');
 
     } catch (error) {
-      showToast('Copy gagal. Silakan salin manual.');
+      showToast('Copy gagal. Salin secara manual.');
     }
   });
 
-
-  // ---------- Vacancy extraction and CV matching ----------
-
-  const $a = id => $(id);
-
-  const analyzer = {
-    company: $a('analysis-company'),
-    position: $a('analysis-position'),
-    location: $a('analysis-location'),
-    region: $a('analysis-region'),
-    language: $a('analysis-language'),
-    experience: $a('analysis-experience'),
-    education: $a('analysis-education'),
-    channel: $a('analysis-channel'),
-    emails: $a('analysis-emails'),
-    suspects: $a('analysis-suspects'),
-    link: $a('analysis-apply-link'),
-    skills: $a('analysis-skills'),
-    category: $a('match-category'),
-    file: $a('match-file'),
-    score: $a('match-score'),
-    method: $a('match-method'),
-    reasons: $a('match-reasons'),
-    warnings: $a('analysis-warnings'),
-    cv: $a('cv-override'),
-    verify: $a('verify-contacts'),
-    reanalyze: $a('reanalyze-btn'),
-    button: $a('analyze-details-btn')
-  };
-
-  function norm(text) {
-    return String(text || '')
-      .toLowerCase()
-      .replace(/[’‘]/g, "'")
-      .replace(/[–—]/g, '-')
-      .replace(/\s+/g, ' ')
-      .trim();
-  }
-
-  function firstCapture(text, patterns) {
-    for (const pattern of patterns) {
-      const m = text.match(pattern);
-
-      if (m && m[1]) {
-        return m[1].trim().replace(/[|•]+$/g, '').trim();
-      }
-    }
-
-    return '';
-  }
+  // ==================================================
+  // 9. COMPANY EXTRACTION
+  // ==================================================
 
   function extractCompany(text) {
-    const explicit = firstCapture(text, [
-      /(?:company|perusahaan|employer)\s*[:\-]\s*([^\n]+)/i
-    ]);
+    const lines = splitLines(text);
 
-    if (explicit) return explicit;
+    for (const line of lines) {
+      const explicit = line.match(
+        /^(?:company|employer|company name|perusahaan)\s*[:\-]\s*(.+)$/i
+      );
 
-    const pt = text.match(
-      /\bPT\.?\s+[A-Z][A-Za-z0-9&.'-]*(?:\s+[A-Z][A-Za-z0-9&.'-]*){0,5}/
-    );
+      if (explicit) {
+        return explicit[1].trim();
+      }
 
-    if (pt) return pt[0].trim();
+      const pt = line.match(
+        /\bPT\.?\s+[A-Z][A-Za-z0-9&.'-]*(?:\s+[A-Z][A-Za-z0-9&.'-]*){0,5}/
+      );
 
-    const lines = text.split(/\n/).map(x => x.trim()).filter(Boolean);
+      if (pt) {
+        return pt[0].trim();
+      }
+    }
 
-    const hiring = lines.find(line =>
-      /is hiring|we are hiring|we're hiring/i.test(line)
-    );
+    // Never use the recruiter's name or email-domain as the employer.
+    return '';
+  }
 
-    if (hiring) {
-      return hiring.replace(
-        /\s+(?:is hiring|we are hiring|we're hiring).*$/i,
-        ''
-      ).trim();
+  // ==================================================
+  // 10. POSITION EXTRACTION
+  // ==================================================
+
+  function extractPosition(text) {
+    const knownTitles = [
+      'General Affairs Manager',
+      'General Affairs Supervisor',
+      'General Affairs Officer',
+      'Administration Officer',
+      'Administrative Officer',
+      'Administration Manager',
+      'Document Controller',
+      'Document Control Officer',
+      'Data Analyst',
+      'Reporting Analyst',
+      'Customer Relationship Management',
+      'CRM Specialist',
+      'HESC Transport Supervisor',
+      'Transport Supervisor',
+      'Procurement Officer',
+      'Facility Management Officer',
+      'Facility Manager',
+      'Asset Management Officer'
+    ];
+
+    // Prefer exact known job titles over OCR fragments.
+    for (const title of knownTitles) {
+      const escaped = title.replace(
+        /[.*+?^${}()|[\]\\]/g,
+        '\\$&'
+      );
+
+      const pattern = new RegExp(
+        '\\b' + escaped + '\\b',
+        'i'
+      );
+
+      const match = text.match(pattern);
+
+      if (match) {
+        return title;
+      }
+    }
+
+    const lines = splitLines(text);
+
+    for (const line of lines) {
+      const match = line.match(
+        /(?:position|job title|vacancy|posisi|jabatan)\s*[:\-–—]\s*([^\n]+)/i
+      );
+
+      if (match) {
+        return match[1]
+          .replace(/^[\s\-–—:]+/, '')
+          .replace(/\s+[A-Z]$/, '')
+          .trim();
+      }
     }
 
     return '';
   }
 
-  function extractPosition(text) {
-    const explicit = firstCapture(text, [
-      /(?:position|job title|posisi|jabatan)\s*[:\-]\s*([^\n]+)/i
-    ]);
-
-    if (explicit) return explicit;
-
-    const lines = text.split(/\n/).map(x => x.trim()).filter(Boolean);
-
-    const patterns = [
-      /customer relationship management\s*(?:\([^)]*\))?/i,
-      /administration officer/i,
-      /administrative officer/i,
-      /general affairs? administrator/i,
-      /general affairs? officer/i,
-      /data analyst/i,
-      /document controller/i,
-      /document control/i,
-      /procurement officer/i,
-      /admin(?:istration)? staff/i,
-      /facility management officer/i
-    ];
-
-    for (const line of lines) {
-      for (const pattern of patterns) {
-        const m = line.match(pattern);
-        if (m) return m[0].trim();
-      }
-    }
-
-    const hiring = lines.find(line =>
-      /is hiring|we are hiring|we're hiring/i.test(line)
-    );
-
-    return hiring
-      ? hiring.replace(
-          /^.*?(?:is hiring|we are hiring|we're hiring)\s*/i,
-          ''
-        ).trim()
-      : '';
-  }
+  // ==================================================
+  // 11. LOCATION EXTRACTION
+  // ==================================================
 
   function extractLocation(text) {
-    const explicit = firstCapture(text, [
-      /(?:location|lokasi|penempatan|work location)\s*[:\-]\s*([^\n]+)/i
-    ]);
+    const explicit = text.match(
+      /(?:job location|work location|location|lokasi|penempatan)\s*[:\-]\s*([^\n]+)/i
+    );
 
     if (explicit) {
-      return explicit.replace(/[.,;]+$/g, '').trim();
+      return explicit[1].trim().replace(/[.,;]+$/, '');
     }
 
-    const known = [
+    const cities = [
       'Jakarta', 'Karawang', 'Bandung', 'Bogor',
       'Bekasi', 'Tangerang', 'Depok', 'Surabaya',
       'Semarang', 'Cikarang', 'Sentul'
     ];
 
-    for (const city of known) {
+    for (const city of cities) {
       if (new RegExp('\\b' + city + '\\b', 'i').test(text)) {
         return city;
       }
@@ -877,21 +733,29 @@ document.addEventListener('DOMContentLoaded', () => {
     return '';
   }
 
-  function detectLanguage(text) {
-    const value = norm(text);
+  // ==================================================
+  // 12. LANGUAGE DETECTION
+  // ==================================================
 
-    const en = [
-      'requirements', 'responsibilities', 'qualifications',
-      'experience', 'education', 'job description',
-      'how to apply', 'apply now', 'fresh graduate',
-      'bachelor', 'minimum', 'preferred'
+  function detectLanguage(text) {
+    const value = text.toLowerCase();
+
+    const english = [
+      'requirements', 'responsibilities',
+      'qualifications', 'experience',
+      'education', 'job description',
+      'how to apply', 'apply now',
+      'fresh graduate', 'minimum',
+      'bachelor', 'preferred'
     ];
 
-    const id = [
-      'persyaratan', 'kualifikasi', 'pengalaman',
-      'pendidikan', 'tanggung jawab', 'lowongan kerja',
-      'cara melamar', 'dibutuhkan', 'penempatan',
-      'lulusan baru', 'minimal', 'diutamakan'
+    const indonesian = [
+      'persyaratan', 'kualifikasi',
+      'pengalaman', 'pendidikan',
+      'tanggung jawab', 'lowongan kerja',
+      'cara melamar', 'dibutuhkan',
+      'penempatan', 'minimal',
+      'lulusan baru', 'diutamakan'
     ];
 
     const count = list => list.reduce(
@@ -899,27 +763,41 @@ document.addEventListener('DOMContentLoaded', () => {
       0
     );
 
-    const a = count(en);
-    const b = count(id);
+    const en = count(english);
+    const id = count(indonesian);
 
-    if (a > b) return 'ENGLISH';
-    if (b > a) return 'INDONESIAN';
+    if (en > id) return 'ENGLISH';
+    if (id > en) return 'INDONESIAN';
 
     return 'UNKNOWN';
   }
 
+  // ==================================================
+  // 13. EXPERIENCE EXTRACTION
+  // ==================================================
+
   function extractExperience(text) {
-    let m = text.match(
-      /(?:minimum|min\.?|at least)?\s*(\d+)\s*(?:-|to|–)\s*(\d+)\s*(?:years?|tahun)/i
+    const patterns = [
+      /minimum\s*(\d+)\s*[-–]\s*(\d+)\s*years?/i,
+      /(\d+)\s*[-–]\s*(\d+)\s*years?\s+of\s+experience/i,
+      /at least\s*(\d+)\s*years?/i
+    ];
+
+    for (const pattern of patterns) {
+      const match = text.match(pattern);
+
+      if (match) {
+        return match[1] + '–' + match[2] + ' years';
+      }
+    }
+
+    const single = text.match(
+      /minimum\s*(\d+)\+?\s*years?/i
     );
 
-    if (m) return m[1] + '–' + m[2] + ' years';
-
-    m = text.match(
-      /(?:minimum|min\.?|at least)\s*(\d+)\s*(?:years?|tahun)/i
-    );
-
-    if (m) return 'Minimum ' + m[1] + ' years';
+    if (single) {
+      return 'Minimum ' + single[1] + ' years';
+    }
 
     if (/fresh graduates?|fresh grad|lulusan baru/i.test(text)) {
       return 'Fresh graduate welcome';
@@ -928,83 +806,89 @@ document.addEventListener('DOMContentLoaded', () => {
     return '';
   }
 
+  // ==================================================
+  // 14. EDUCATION EXTRACTION
+  // ==================================================
+
   function extractEducation(text) {
-    const matches = [];
+    const lines = splitLines(text);
 
     const patterns = [
+      /bachelor/i,
+      /master/i,
+      /diploma/i,
       /\bSMA\b/i,
       /\bSMK\b/i,
       /\bD3\b/i,
       /\bD4\b/i,
       /\bS1\b/i,
       /\bS2\b/i,
-      /bachelor'?s degree/i,
-      /diploma/i,
-      /master'?s degree/i,
-      /high school/i
+      /degree/i,
+      /education/i,
+      /pendidikan/i
     ];
 
-    for (const line of text.split(/\n/).map(x => x.trim()).filter(Boolean)) {
-      if (patterns.some(p => p.test(line))) {
-        matches.push(line);
-      }
-    }
+    const found = lines.filter(line =>
+      patterns.some(pattern => pattern.test(line))
+    );
 
-    return [...new Set(matches)].slice(0, 4).join(' | ');
+    return [...new Set(found)].slice(0, 5).join(' | ');
   }
 
-  function extractContacts(text) {
+  // ==================================================
+  // 15. EMAIL VALIDATION
+  // ==================================================
+
+  function extractEmails(text) {
     const valid = [];
     const suspicious = [];
 
-    const regex =
+    const emailRegex =
       /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/ig;
 
-    const lines = text.split(/\n/)
-      .map(x => x.trim())
-      .filter(x => x.includes('@'));
+    const lines = splitLines(text);
 
     for (let line of lines) {
-      line = line.replace(
-        /^.*?(?:send.*?to|email|e-mail|contact|hr)\s*[:\-]?\s*/i,
-        ''
-      ).trim();
+      if (!line.includes('@')) continue;
 
-      const at = line.indexOf('@');
-
-      if (at < 0) continue;
-
-      const localPart = line.slice(0, at).trim();
-
-      // If OCR inserted a space into the local part, flag the whole line.
-      // Never infer or insert punctuation such as a missing dot.
-      if (
-        /\s/.test(localPart) ||
-        /[^\w.!#$%&'*+\/= ?^_`{|}~-]/.test(
-          localPart.replace(/\s/g, '')
+      line = line
+        .replace(
+          /^.*?(?:send.*?to|email|e-mail|contact)\s*[:\-]?\s*/i,
+          ''
         )
-      ) {
+        .trim();
+
+      const atIndex = line.indexOf('@');
+
+      if (atIndex < 0) continue;
+
+      const localPart = line.slice(0, atIndex).trim();
+
+      // A space in the local part is suspicious.
+      // Never invent a missing dot or character.
+      if (/\s/.test(localPart)) {
         suspicious.push(line);
         continue;
       }
 
-      const matches = line.match(regex);
+      const matches = line.match(emailRegex) || [];
 
-      if (matches) {
-        matches.forEach(address => {
-          const exact = address.trim();
-
-          if (
-            /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(exact)
-          ) {
-            valid.push(exact);
-          } else {
-            suspicious.push(line);
-          }
-        });
-      } else {
+      if (!matches.length) {
         suspicious.push(line);
+        continue;
       }
+
+      matches.forEach(address => {
+        const clean = address.trim();
+
+        if (
+          /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(clean)
+        ) {
+          valid.push(clean);
+        } else {
+          suspicious.push(line);
+        }
+      });
     }
 
     return {
@@ -1013,390 +897,246 @@ document.addEventListener('DOMContentLoaded', () => {
     };
   }
 
-  function extractLink(text) {
+  // ==================================================
+  // 16. APPLICATION LINK
+  // ==================================================
+
+  function extractApplicationLink(text) {
     const match = text.match(
       /(?:https?:\/\/|www\.|bit\.ly\/|forms\.gle\/|s\.id\/)[^\s<>"')]+/i
     );
 
-    return match ? match[0].replace(/[.,;]+$/g, '') : '';
+    return match
+      ? match[0].replace(/[.,;]+$/, '')
+      : '';
   }
 
-  function extractChannel(text, contacts, link) {
-    if (contacts.valid.length || contacts.suspicious.length) {
+  // ==================================================
+  // 17. APPLICATION CHANNEL
+  // ==================================================
+
+  function detectApplicationChannel(text, contacts, link) {
+    if (
+      contacts.valid.length ||
+      contacts.suspicious.length
+    ) {
       return 'EMAIL';
     }
 
     if (link) return 'ONLINE_FORM';
 
-    if (/\bQR\b|QR code|scan.*code|scan to apply/i.test(text)) {
+    if (/\bQR\b|QR code|scan.*code/i.test(text)) {
       return 'QR_CODE';
     }
 
-    if (/linkedin|jobstreet|kalibrr|recruitment platform/i.test(text)) {
+    if (/linkedin|jobstreet|kalibrr/i.test(text)) {
       return 'PLATFORM';
     }
 
     return 'UNKNOWN';
   }
 
-  function extractSkills(text) {
-    const value = norm(text);
-    const found = [];
+  // ==================================================
+  // 18. DETECTED SKILLS
+  // ==================================================
 
-    const aliases = {
+  function extractSkills(text) {
+    const value = text.toLowerCase();
+
+    const skills = {
       'Microsoft Excel': ['excel'],
       'Microsoft Office': ['microsoft office', 'ms office'],
       'Google Sheets': ['google sheets'],
       'Google Apps Script': ['google apps script'],
-      'Looker Studio': ['looker studio', 'data studio'],
+      'Looker Studio': ['looker studio'],
+      'Data Analysis': ['data analysis', 'data analytics'],
+      'Data Validation': ['data validation'],
+      'Forecasting': ['forecasting', 'moving average'],
       'CRM': ['crm', 'customer relationship management'],
       'Customer Service': ['customer service', 'customer support'],
-      'Complaint Handling': ['complaint handling', 'complaints'],
-      'Asset Management': ['asset management', 'assets'],
-      'Facility Management': ['facility management', 'facilities'],
-      'Vendor Management': ['vendor management', 'vendors'],
-      'Procurement': ['procurement', 'purchasing'],
-      'Inventory Management': ['inventory', 'stock management'],
-      'Document Management': ['document management', 'documentation', 'filing'],
-      'Data Analysis': ['data analysis', 'data analytics'],
-      'Data Cleaning': ['data cleaning'],
-      'Data Validation': ['data validation'],
-      'Database Management': ['database administration', 'database management'],
-      'Forecasting': ['forecasting', 'moving average'],
-      'Reporting': ['reporting', 'reports'],
-      'Logistics': ['logistics'],
+      'Asset Management': ['asset management'],
+      'Facility Management': ['facility management'],
+      'Vendor Management': ['vendor management'],
+      'Procurement': ['procurement'],
+      'Inventory Management': ['inventory management', 'inventory'],
+      'Document Management': ['document management', 'documentation'],
       'Maintenance': ['maintenance'],
       'Budget Control': ['budget control', 'budget management'],
-      'Event Management': ['event management', 'events'],
       'Communication': ['communication'],
-      'Stakeholder Coordination': ['stakeholder', 'stakeholders'],
-      'Operational Support': ['operational support', 'operations support'],
-      'After-Sales Service': ['after-sales', 'after sales'],
-      'Customer Satisfaction': ['customer satisfaction', 'csi survey', 'satisfaction index']
+      'Negotiation': ['negotiation'],
+      'Leadership': ['leadership'],
+      'Logistics': ['logistics'],
+      'SOP': ['sop', 'standard operating procedure'],
+      'WMS': ['wms', 'warehouse management system']
     };
 
-    for (const [label, terms] of Object.entries(aliases)) {
-      if (terms.some(term => value.includes(term))) {
-        found.push(label);
+    const result = [];
+
+    for (const [label, aliases] of Object.entries(skills)) {
+      if (aliases.some(alias => value.includes(alias))) {
+        result.push(label);
       }
     }
 
-    return found;
+    return result;
   }
 
-  function classifyRole(position, text) {
-    const p = norm(position);
-    const t = norm(text);
+  // ==================================================
+  // 19. EXTRACTION WARNINGS
+  // ==================================================
 
-    if (
-      /customer relationship management|\bcrm\b|customer success|customer service|after-sales|after sales/.test(p)
-    ) {
-      return 'NOT_COVERED';
-    }
+  function buildExtractionWarnings(data) {
+    const warnings = [];
 
-    if (
-      /data analyst|data analysis|data analytics|business intelligence|reporting analyst/.test(p)
-    ) {
-      return 'DATA_ANALYST';
-    }
-
-    if (
-      /general affairs|general affair|facility management|asset management|ga administrator|ga officer/.test(p)
-    ) {
-      return 'GENERAL_AFFAIRS';
-    }
-
-    if (
-      /administration|administrative|admin officer|admin staff|document controller|document control|records management/.test(p)
-    ) {
-      return 'ADMINISTRATION';
-    }
-
-    // Skills alone can indicate a partial profile;
-    // require at least three distinctive matches.
-    const counts = {};
-
-    for (const [category, profile] of Object.entries(CV_PROFILES)) {
-      counts[category] = profile.skills.filter(
-        skill => t.includes(norm(skill))
-      ).length;
-    }
-
-    const sorted = Object.entries(counts)
-      .sort((a, b) => b[1] - a[1]);
-
-    return sorted[0][1] >= 3
-      ? sorted[0][0]
-      : 'UNKNOWN';
-  }
-
-  function chooseCv(category, region) {
-    if (category === 'DATA_ANALYST') {
-      return {
-        id: 'CV01',
-        warning: region && region !== 'JAKARTA'
-          ? 'The available Data Analyst CV lists Jakarta. Check whether this version is suitable for the job location.'
-          : ''
-      };
-    }
-
-    if (category === 'ADMINISTRATION') {
-      if (region === 'JAKARTA') {
-        return { id: 'CV02', warning: '' };
-      }
-
-      if (region === 'KARAWANG') {
-        return { id: 'CV03', warning: '' };
-      }
-
-      return {
-        id: '',
-        warning: 'Region was not identified as Jakarta or Karawang. Choose the correct Administration CV manually.'
-      };
-    }
-
-    if (category === 'GENERAL_AFFAIRS') {
-      if (region === 'JAKARTA') {
-        return { id: 'CV04', warning: '' };
-      }
-
-      if (region === 'KARAWANG') {
-        return { id: 'CV05', warning: '' };
-      }
-
-      return {
-        id: '',
-        warning: 'Region was not identified as Jakarta or Karawang. Choose the correct General Affairs CV manually.'
-      };
-    }
-
-    return { id: '', warning: '' };
-  }
-
-  function addText(parent, tag, text, className) {
-    const node = document.createElement(tag);
-
-    node.textContent = text;
-
-    if (className) node.className = className;
-
-    parent.appendChild(node);
-  }
-
-  function renderAnalysis() {
-    const text = el.ocrText.value.trim();
-
-    if (text.length < 20) {
-      return showToast(
-        'Teks OCR terlalu pendek. Jalankan OCR atau masukkan teks lowongan terlebih dahulu.'
+    if (!data.company) {
+      warnings.push(
+        'Company name was not identified confidently. The recruiter name or email domain has not been treated as the employer. Please fill in the company from the original vacancy.'
       );
     }
 
-    const company = extractCompany(text);
-    const position = extractPosition(text);
-    const location = extractLocation(text);
+    if (!data.position) {
+      warnings.push(
+        'Job position was not detected confidently. Enter it manually.'
+      );
+    }
 
-    const region = location.toLowerCase().includes('jakarta')
+    if (!data.location) {
+      warnings.push(
+        'Job location is not visible or was not detected. Select the CV region manually.'
+      );
+    }
+
+    if (data.language === 'UNKNOWN') {
+      warnings.push(
+        'Application language is uncertain. Select it manually.'
+      );
+    }
+
+    if (data.contacts.suspicious.length) {
+      warnings.push(
+        'Some email/contact text contains suspicious OCR characters. Verify and correct it against the original vacancy.'
+      );
+    }
+
+    if (
+      data.channel === 'UNKNOWN' &&
+      !data.link
+    ) {
+      warnings.push(
+        'Application channel was not detected. Check the original vacancy for email, QR code or online form instructions.'
+      );
+    }
+
+    return warnings;
+  }
+
+  // ==================================================
+  // 20. DISPLAY EXTRACTED DATA
+  // ==================================================
+
+  function renderVacancyExtraction() {
+    const text = normalize(el.ocrText.value);
+
+    if (text.length < 20) {
+      showToast(
+        'Teks terlalu pendek untuk dianalisis.'
+      );
+      return;
+    }
+
+    const contacts = extractEmails(text);
+
+    const data = {
+      company: extractCompany(text),
+      position: extractPosition(text),
+      location: extractLocation(text),
+      language: detectLanguage(text),
+      experience: extractExperience(text),
+      education: extractEducation(text),
+      contacts: contacts,
+      link: extractApplicationLink(text),
+      channel: '',
+      skills: extractSkills(text)
+    };
+
+    data.channel = detectApplicationChannel(
+      text,
+      contacts,
+      data.link
+    );
+
+    setField('analysis-company', data.company);
+    setField('analysis-position', data.position);
+    setField('analysis-location', data.location);
+
+    const region = data.location.toLowerCase().includes('jakarta')
       ? 'JAKARTA'
-      : location.toLowerCase().includes('karawang')
+      : data.location.toLowerCase().includes('karawang')
         ? 'KARAWANG'
-        : location
+        : data.location
           ? 'OTHER'
           : '';
 
-    const language = detectLanguage(text);
-    const contacts = extractContacts(text);
-    const link = extractLink(text);
-    const channel = extractChannel(text, contacts, link);
-    const skills = extractSkills(text);
+    setField('analysis-region', region);
+    setField('analysis-language', data.language);
+    setField('analysis-experience', data.experience);
+    setField('analysis-education', data.education);
+    setField('analysis-channel', data.channel);
 
-    $('analysis-company').value = company;
-    $('analysis-position').value = position;
-    $('analysis-location').value = location;
-    $('analysis-region').value = region;
-    $('analysis-language').value = language;
-    $('analysis-experience').value = extractExperience(text);
-    $('analysis-education').value = extractEducation(text);
-    $('analysis-channel').value = channel;
-    $('analysis-emails').value = contacts.valid.join('\n');
-    $('analysis-suspects').value = contacts.suspicious.join('\n');
-    $('analysis-apply-link').value = link;
+    setField(
+      'analysis-emails',
+      contacts.valid.join('\n')
+    );
 
-    $('verify-contacts').checked = false;
+    setField(
+      'analysis-suspects',
+      contacts.suspicious.join('\n')
+    );
 
+    setField(
+      'analysis-apply-link',
+      data.link
+    );
+
+    // Render skills.
     const skillBox = $('analysis-skills');
 
     skillBox.replaceChildren();
 
-    if (skills.length) {
-      skills.forEach(s => addText(skillBox, 'span', s, 'skill-tag'));
+    if (data.skills.length) {
+      data.skills.forEach(skill => {
+        const tag = document.createElement('span');
+        tag.className = 'skill-tag';
+        tag.textContent = skill;
+        skillBox.appendChild(tag);
+      });
     } else {
-      addText(
-        skillBox,
-        'span',
-        'No specific skills detected',
-        'analysis-help'
-      );
+      const message = document.createElement('span');
+      message.className = 'analysis-help';
+      message.textContent = 'No specific skills detected.';
+      skillBox.appendChild(message);
     }
 
-    const warnings = [];
-    const reasons = [];
+    // Reset manual verification after each new analysis.
+    $('verify-contacts').checked = false;
 
-    if (!company) {
-      warnings.push(
-        'Company name was not detected reliably. Enter it manually using the original vacancy.'
-      );
-    }
+    window.PMD_EXTRACTION_WARNINGS =
+      buildExtractionWarnings(data);
 
-    if (!position) {
-      warnings.push(
-        'Job title was not detected reliably. Enter the exact title manually.'
-      );
-    }
-
-    if (!location) {
-      warnings.push(
-        'Job location was not detected. Choose the CV region manually.'
-      );
-    }
-
-    if (language === 'UNKNOWN') {
-      warnings.push(
-        'Vacancy language is uncertain. Choose Indonesian or English manually.'
-      );
-    }
-
-    if (contacts.suspicious.length) {
-      warnings.push(
-        'One or more contact lines contain suspicious OCR text. Correct them from the original poster; the system will not guess missing dots or characters.'
-      );
-    }
-
-    if (
-      !contacts.valid.length &&
-      !contacts.suspicious.length &&
-      channel === 'UNKNOWN'
-    ) {
-      warnings.push(
-        'No email or application route was detected. Check the poster for a QR code, form link or recruitment platform.'
-      );
-    }
-
-    if (channel === 'QR_CODE' && !link) {
-      warnings.push(
-        'A QR code is mentioned, but this browser version does not decode QR images. Open and verify the QR destination manually.'
-      );
-    }
-
-    const category = classifyRole(position, text);
-    let selectedId = '';
-
-    if (category === 'NOT_COVERED') {
-      $('match-category').textContent =
-        'No directly matching CV profile';
-
-      $('match-score').textContent =
-        'Manual review required';
-
-      $('match-file').textContent =
-        'The role appears CRM / customer-service focused. The five registered CV profiles are Data Analyst, Administration and General Affairs.';
-
-      reasons.push(
-        'No CV is specifically categorized for CRM or customer relationship management.'
-      );
-
-      warnings.push(
-        'Do not force a CV recommendation. Review the full requirements and decide whether any existing experience is genuinely relevant.'
-      );
-
-    } else if (category === 'UNKNOWN') {
-      $('match-category').textContent =
-        'No strong match among the 5 registered CVs';
-
-      $('match-score').textContent =
-        'Insufficient evidence';
-
-      $('match-file').textContent =
-        'No automatic CV selection. Review the requirements before choosing manually.';
-
-      reasons.push(
-        'The detected job title and skill overlap are not sufficient for a responsible recommendation.'
-      );
-
-      warnings.push(
-        'No strong CV match was identified.'
-      );
-
-    } else {
-      const choice = chooseCv(category, region);
-
-      selectedId = choice.id;
-
-      $('match-category').textContent =
-        CV_PROFILES[category].label + ' profile alignment';
-
-      $('match-score').textContent =
-        'Role category match';
-
-      if (choice.id) {
-        $('match-file').textContent =
-          CV_FILES[choice.id].label + ' · ' +
-          CV_FILES[choice.id].file;
-      } else {
-        $('match-file').textContent =
-          'Choose the appropriate regional CV manually.';
-      }
-
-      reasons.push(
-        'The job title matches the ' +
-        CV_PROFILES[category].label +
-        ' CV focus area.'
-      );
-
-      const overlaps = CV_PROFILES[category].skills.filter(
-        s => norm(text).includes(norm(s))
-      );
-
-      if (overlaps.length) {
-        reasons.push(
-          'Related keywords found: ' +
-          overlaps.slice(0, 8).join(', ') + '.'
-        );
-      } else {
-        reasons.push(
-          'Few specific skills overlapped. Compare the complete requirements against the CV manually.'
-        );
-      }
-
-      if (choice.warning) {
-        warnings.push(choice.warning);
-      }
-    }
-
-    $('match-method').textContent =
-      'Rule-based keyword matching only. No percentage is presented because this is not a validated ATS or recruiter score.';
-
-    $('match-reasons').replaceChildren();
-
-    reasons.forEach(r => {
-      addText($('match-reasons'), 'li', r);
-    });
-
-    $('analysis-warnings').replaceChildren();
-
-    warnings.forEach(w => {
-      addText($('analysis-warnings'), 'li', w);
-    });
-
-    $('analysis-warnings').classList.toggle(
-      'hidden',
-      warnings.length === 0
-    );
-
-    // User must select the final CV manually.
-    $('cv-override').value = '';
-
+    // Show analysis panel.
     el.analysisPanel.classList.remove('hidden');
+
+    // IMPORTANT:
+    // Notify CV Matcher only AFTER all fields have been populated.
+    document.dispatchEvent(
+      new CustomEvent('pmd:vacancy-extracted', {
+        detail: {
+          ...data,
+          text: text,
+          region: region
+        }
+      })
+    );
 
     el.analysisPanel.scrollIntoView({
       behavior: 'smooth',
@@ -1404,83 +1144,83 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     showToast(
-      'Analisis selesai. Periksa semua bidang dan peringatan.'
+      'Ekstraksi informasi selesai. Silakan tinjau hasilnya.'
     );
   }
 
+  // ==================================================
+  // 21. ANALYZE BUTTONS
+  // ==================================================
+
   el.analyzeDetails.addEventListener(
     'click',
-    renderAnalysis
+    renderVacancyExtraction
   );
 
-  $('reanalyze-btn').addEventListener(
-    'click',
-    renderAnalysis
+  if (el.reanalyze) {
+    el.reanalyze.addEventListener(
+      'click',
+      renderVacancyExtraction
+    );
+  }
+
+  // ==================================================
+  // 22. CONTACT VERIFICATION
+  // ==================================================
+
+  $('verify-contacts').addEventListener(
+    'change',
+    event => {
+
+      if (!event.target.checked) return;
+
+      const addresses = $('analysis-emails').value
+        .split(/[\n;,]+/)
+        .map(x => x.trim())
+        .filter(Boolean);
+
+      const suspects = $('analysis-suspects')
+        .value
+        .trim();
+
+      const invalid = addresses.filter(address =>
+        !/^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(address)
+      );
+
+      if (suspects || invalid.length) {
+        event.target.checked = false;
+
+        showToast(
+          'Koreksi email mencurigakan terlebih dahulu.'
+        );
+
+        return;
+      }
+
+      if (
+        $('analysis-channel').value === 'EMAIL' &&
+        !addresses.length
+      ) {
+        event.target.checked = false;
+
+        showToast(
+          'Belum ada email valid untuk diverifikasi.'
+        );
+
+        return;
+      }
+
+      showToast(
+        'Kontak dikonfirmasi untuk sesi ini. Belum ada email dikirim.'
+      );
+
+    }
   );
 
-  $('cv-override').addEventListener('change', () => {
-    const selected = CV_FILES[$('cv-override').value];
+  // ==================================================
+  // 23. NAVIGATION
+  // ==================================================
 
-    $('match-file').textContent = selected
-      ? selected.label + ' · ' + selected.file
-      : 'No CV selected.';
-  });
-
-  [
-    'analysis-emails',
-    'analysis-suspects',
-    'analysis-company',
-    'analysis-position',
-    'analysis-location'
-  ].forEach(id => {
-    $(id).addEventListener('input', () => {
-      $('verify-contacts').checked = false;
-    });
-  });
-
-  $('verify-contacts').addEventListener('change', event => {
-    if (!event.target.checked) return;
-
-    const emails = $('analysis-emails').value
-      .split(/[\n;,]+/)
-      .map(x => x.trim())
-      .filter(Boolean);
-
-    const suspects = $('analysis-suspects').value.trim();
-
-    const invalid = emails.filter(
-      x => !/^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(x)
-    );
-
-    if (suspects || invalid.length) {
-      event.target.checked = false;
-
-      showToast(
-        'Perbaiki teks kontak yang mencurigakan dan alamat email yang tidak valid terlebih dahulu.'
-      );
-
-      return;
-    }
-
-    if (
-      $('analysis-channel').value === 'EMAIL' &&
-      emails.length === 0
-    ) {
-      event.target.checked = false;
-
-      showToast(
-        'Belum ada alamat email valid untuk diverifikasi.'
-      );
-
-      return;
-    }
-
-    showToast(
-      'Konfirmasi kontak dicatat untuk sesi ini. Belum ada email yang dikirim.'
-    );
-  });
-
-  // Navigation controls; inactive modules are clearly labelled as planned.
   const sectionNames = {
     dashboard: 'Dashboard',
     'new-application': 'New Application',
@@ -1495,29 +1235,40 @@ document.addEventListener('DOMContentLoaded', () => {
       block: 'center'
     });
 
-    showToast('Silakan upload poster lowongan kerja.');
+    showToast(
+      'Silakan upload poster lowongan kerja.'
+    );
   }
 
   document.querySelectorAll('.nav-item').forEach(item => {
+
     item.addEventListener('click', () => {
-      document.querySelectorAll('.nav-item').forEach(nav => {
-        nav.classList.remove('active');
-      });
+
+      document.querySelectorAll('.nav-item')
+        .forEach(nav => nav.classList.remove('active'));
 
       item.classList.add('active');
 
       const section = item.dataset.section;
       const label = sectionNames[section] || 'Dashboard';
 
-      el.pageTitle.textContent = label;
-      el.breadcrumb.textContent = label;
+      $('page-title').textContent = label;
+      $('breadcrumb').textContent = label;
 
       if (section === 'new-application') {
         goToUpload();
+
       } else if (section === 'tracker') {
-        el.history.scrollIntoView({ behavior: 'smooth' });
+        el.history.scrollIntoView({
+          behavior: 'smooth'
+        });
+
       } else if (section === 'dashboard') {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo({
+          top: 0,
+          behavior: 'smooth'
+        });
+
       } else {
         showToast(
           label + ' akan diaktifkan pada tahap berikutnya.'
@@ -1536,13 +1287,14 @@ document.addEventListener('DOMContentLoaded', () => {
     goToUpload
   );
 
-  $('view-all-btn').addEventListener('click', () => {
-    showToast(
+  $('view-all-btn').addEventListener(
+    'click',
+    () => showToast(
       'Application Tracker belum terhubung ke database.'
-    );
-  });
+    )
+  );
 
   console.log(
-    'PMD Job Application Assistant v1.4.0 initialized. OCR + Analyzer + CV matcher ready.'
+    'PMD Job Application Assistant v1.4.1 ready.'
   );
 });
