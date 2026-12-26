@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="PMD Job Application Assistant">
+  <title>PMD | Job Application Assistant</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app-layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-logo">P</div>
+      <div><h2>PMD</h2><span>JOB ASSISTANT</span></div>
+    </div>
+    <div class="sidebar-label">MAIN MENU</div>
+    <nav class="navigation">
+      <button class="nav-item active" data-section="dashboard"><span class="nav-icon">▦</span>Dashboard</button>
+      <button class="nav-item" data-section="new-application"><span class="nav-icon">＋</span>New Application</button>
+      <button class="nav-item" data-section="cv-manager"><span class="nav-icon">▤</span>CV Management</button>
+      <button class="nav-item" data-section="tracker"><span class="nav-icon">▣</span>Application Tracker</button>
+    </nav>
+    <div class="sidebar-label">SYSTEM</div>
+    <nav class="navigation">
+      <button class="nav-item" data-section="settings"><span class="nav-icon">⚙</span>Settings</button>
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="profile-avatar">AA</div>
+      <div class="profile-info"><strong>Andriyana</strong><span>Personal Workspace</span></div>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div>
+        <div class="breadcrumb">Workspace / <strong id="breadcrumb">Dashboard</strong></div>
+        <h1 id="page-title">Dashboard</h1>
+        <p>Manage your job applications in one place.</p>
+      </div>
+      <button class="primary-button" id="new-application-btn"><span>＋</span>New Application</button>
+    </header>
+
+    <div class="content-wrapper">
+      <section class="stats-grid">
+        <article class="stat-card"><div class="stat-top"><span>Total Applications</span><span class="stat-icon blue">▣</span></div><div class="stat-number" id="total-applications">0</div><div class="stat-description">All recorded applications</div></article>
+        <article class="stat-card"><div class="stat-top"><span>Sent Today</span><span class="stat-icon green">➤</span></div><div class="stat-number" id="sent-today">0 <small>/ 30</small></div><div class="stat-description">Daily sending limit</div><div class="limit-track"><div class="limit-fill" id="daily-progress"></div></div></article>
+        <article class="stat-card"><div class="stat-top"><span>Waiting Response</span><span class="stat-icon orange">◷</span></div><div class="stat-number" id="waiting-response">0</div><div class="stat-description">Applications awaiting feedback</div></article>
+        <article class="stat-card"><div class="stat-top"><span>Interview</span><span class="stat-icon purple">✦</span></div><div class="stat-number" id="interviews">0</div><div class="stat-description">Interview invitations</div></article>
+      </section>
+
+      <section class="main-grid">
+        <div class="panel upload-panel" id="upload-section">
+          <div class="panel-heading">
+            <div><h2>Create Job Application</h2><p>Upload a vacancy and prepare your application.</p></div>
+            <span class="step-label">STEP 01</span>
+          </div>
+          <label class="upload-area" for="vacancy-file" id="upload-area">
+            <div class="upload-icon">↑</div>
+            <h3>Upload Job Vacancy</h3>
+            <p>Drag your file here or <span>browse files</span></p>
+            <small>Supported formats: JPG, PNG, PDF · Maximum 10 MB</small>
+            <input type="file" id="vacancy-file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" hidden>
+          </label>
+          <div id="file-preview" class="file-preview hidden">
+            <div class="file-symbol">FILE</div>
+            <div class="file-details"><strong id="file-name">No file selected</strong><span id="file-size"></span></div>
+            <button id="remove-file" class="remove-button" type="button" aria-label="Remove file">×</button>
+          </div>
+          <button class="primary-button full-button" id="analyze-btn" disabled type="button">Analyze Job Vacancy →</button>
+          <div class="process-note"><span>ⓘ</span>Your application will require review and approval before sending.</div>
+        </div>
+
+        <div class="panel overview-panel">
+          <div class="panel-heading"><div><h2>Application Overview</h2><p>Your application workspace.</p></div></div>
+          <div class="overview-item"><div class="overview-icon blue">CV</div><div><strong>CV Database</strong><span>5 registered CV files</span></div><span class="status-pill success">Active</span></div>
+          <div class="overview-item"><div class="overview-icon green">PDF</div><div><strong>Cover Letter Generator</strong><span>Arial · 11 pt · A4</span></div><span class="status-pill">Planned</span></div>
+          <div class="overview-item"><div class="overview-icon orange">@</div><div><strong>Gmail Integration</strong><span>Manual approval required</span></div><span class="status-pill">Pending</span></div>
+          <div class="daily-limit-card"><div class="daily-limit-heading"><strong>Daily Email Limit</strong><strong>30 emails</strong></div><p>Maximum application emails per day.</p><div class="limit-track"><div class="limit-fill"></div></div><small>0 of 30 emails sent today</small></div>
+        </div>
+      </section>
+
+      <section class="panel ocr-result-panel hidden" id="ocr-result-panel">
+        <div class="panel-heading"><div><h2>Extracted Job Vacancy Text</h2><p>Review and correct the extracted text before analysis.</p></div><span class="step-label">STEP 02</span></div>
+        <div class="ocr-status-box"><div id="ocr-status">Waiting for OCR process...</div><div class="ocr-progress-track"><div id="ocr-progress-fill"></div></div></div>
+        <label class="ocr-label" for="ocr-text">Extracted Text (Editable)</label>
+        <textarea id="ocr-text" class="ocr-textarea" rows="14" placeholder="Extracted job vacancy text will appear here..."></textarea>
+        <div class="ocr-result-footer"><span id="ocr-meta">No text extracted</span><button class="secondary-button" id="copy-ocr-btn" type="button">Copy Text</button></div>
+        <p class="ocr-note">OCR may misread names, dates, email addresses and punctuation. Verify critical details against the original poster.</p>
+        <button class="primary-button full-button" id="analyze-details-btn" type="button" disabled>Analyze Vacancy &amp; Match CV →</button>
+      </section>
+
+      <section class="panel analysis-panel hidden" id="analysis-panel">
+        <div class="panel-heading"><div><h2>Job Vacancy Analysis &amp; CV Matching</h2><p>Extracted details are editable. Verify them before proceeding.</p></div><span class="step-label">STEP 03</span></div>
+        <div class="analysis-grid">
+          <div class="analysis-field"><label for="analysis-company">Company</label><input id="analysis-company" type="text" placeholder="Company name"></div>
+          <div class="analysis-field"><label for="analysis-position">Position</label><input id="analysis-position" type="text" placeholder="Job position"></div>
+          <div class="analysis-field"><label for="analysis-location">Job location</label><input id="analysis-location" type="text" placeholder="City / region"></div>
+          <div class="analysis-field"><label for="analysis-region">CV region</label><select id="analysis-region"><option value="">Not detected / choose manually</option><option value="JAKARTA">Jakarta</option><option value="KARAWANG">Karawang</option><option value="OTHER">Other location</option></select></div>
+          <div class="analysis-field"><label for="analysis-language">Application language</label><select id="analysis-language"><option value="UNKNOWN">Needs review</option><option value="INDONESIAN">Bahasa Indonesia</option><option value="ENGLISH">English</option></select></div>
+          <div class="analysis-field"><label for="analysis-experience">Required experience</label><input id="analysis-experience" type="text" placeholder="Not specified"></div>
+          <div class="analysis-field"><label for="analysis-education">Education requirement</label><input id="analysis-education" type="text" placeholder="Not specified"></div>
+          <div class="analysis-field"><label for="analysis-channel">Application channel</label><select id="analysis-channel"><option value="UNKNOWN">Not detected</option><option value="EMAIL">Email</option><option value="ONLINE_FORM">Online form / link</option><option value="QR_CODE">QR code</option><option value="PLATFORM">Recruitment platform</option><option value="OTHER">Other / manual</option></select></div>
+          <div class="analysis-field full"><label for="analysis-emails">Valid email candidates (one per line)</label><textarea id="analysis-emails" rows="3" placeholder="No valid email detected"></textarea><span class="analysis-help">Only syntactically valid email candidates are shown here. Verify every address against the original poster.</span></div>
+          <div class="analysis-field full"><label for="analysis-suspects">Email/contact text needing manual correction</label><textarea id="analysis-suspects" rows="3" placeholder="No suspicious contact text detected"></textarea><span class="analysis-help">Example: “Fernando Kosasih@geely.com” will be flagged, not silently changed to “Fernando.Kosasih@geely.com”. Correct it manually only after checking the source.</span></div>
+          <div class="analysis-field full"><label for="analysis-apply-link">Application link / QR destination</label><input id="analysis-apply-link" type="text" placeholder="URL or QR destination, if available"></div>
+        </div>
+
+        <div class="analysis-section-title">Detected skills and requirements</div>
+        <div id="analysis-skills" class="skills-list"></div>
+
+        <div class="analysis-section-title">CV matching result</div>
+        <div class="match-card">
+          <div class="match-top"><div><div class="match-title" id="match-category">Waiting for analysis</div><div class="match-explanation" id="match-file">No CV recommended yet.</div></div><div class="match-score" id="match-score">—</div></div>
+          <p class="match-explanation" id="match-method">Rule-based comparison will be used.</p>
+          <ul class="match-reasons" id="match-reasons"></ul>
+          <div class="analysis-field" style="margin-top:16px"><label for="cv-override">Selected CV (editable)</label><select id="cv-override"><option value="">No CV recommendation yet</option><option value="CV01">CV01 — Data Analyst — Jakarta</option><option value="CV02">CV02 — Administration — Jakarta</option><option value="CV03">CV03 — Administration — Karawang</option><option value="CV04">CV04 — General Affairs — Jakarta</option><option value="CV05">CV05 — General Affairs — Karawang</option></select></div>
+        </div>
+
+        <ul class="warning-list hidden" id="analysis-warnings"></ul>
+        <label class="verification-check"><input type="checkbox" id="verify-contacts"><span>I have checked the contact email(s), company, position and location against the original vacancy.</span></label>
+        <div class="analysis-actions"><button class="secondary-button" id="reanalyze-btn" type="button">Re-analyze edited text</button></div>
+        <p class="analysis-help disclaimer">This is rule-based keyword matching, not an AI assessment or ATS score. It does not save applications or send email. Review the original CV and vacancy before deciding to apply.</p>
+      </section>
+
+      <section class="panel history-panel" id="history-section">
+        <div class="panel-heading history-heading"><div><h2>Recent Applications</h2><p>Track your latest job applications.</p></div><button class="secondary-button" id="view-all-btn" type="button">View All →</button></div>
+        <div class="empty-state"><div class="empty-icon">▤</div><h3>No applications yet</h3><p>Your application history will appear here once you start applying.</p><button class="text-button" id="start-applying-btn" type="button">Start your first application →</button></div>
+      </section>
+
+      <footer class="footer"><span>© 2026 Post Management Data</span><span>PMD Job Application Assistant · Version 1.3.0</span></footer>
+    </div>
+  </main>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script>
+  if (window.pdfjsLib) {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  }
+</script>
+<script src="js/app.js"></script>
+</body>
+</html>
