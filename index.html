@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -109,12 +110,32 @@
         <div class="analysis-section-title">Detected skills and requirements</div>
         <div id="analysis-skills" class="skills-list"></div>
 
+        <div class="analysis-section-title">Requirement classification</div>
+        <p class="analysis-help criteria-intro">The system separates mandatory requirements from preferred qualifications. A missing item means it is not evidenced in the registered CV text; it does not prove you lack the skill.</p>
+        <div class="criteria-two-column">
+          <div class="criteria-panel">
+            <div class="criteria-panel-heading"><h3>Must-have requirements</h3><span class="criteria-count" id="must-have-count">0 items</span></div>
+            <div id="must-have-results" class="criteria-list"><p class="analysis-help">Run analysis to classify requirements.</p></div>
+          </div>
+          <div class="criteria-panel">
+            <div class="criteria-panel-heading"><h3>Preferred / Nice-to-have</h3><span class="criteria-count" id="preferred-count">0 items</span></div>
+            <div id="preferred-results" class="criteria-list"><p class="analysis-help">Run analysis to classify preferred qualifications.</p></div>
+          </div>
+        </div>
+
+        <div class="analysis-section-title">Job responsibilities vs. actual CV experience</div>
+        <div id="experience-evidence" class="experience-evidence"><p class="analysis-help">Run analysis to compare responsibilities with documented experience.</p></div>
+
+        <div class="analysis-section-title">CV track recommendations</div>
+        <div class="analysis-banner"><span>Detected job family</span><strong id="detected-track">Waiting for analysis</strong></div>
+        <div id="cv-recommendations" class="recommendation-list"><p class="analysis-help">Recommendations will appear here after analysis.</p></div>
+
         <div class="analysis-section-title">CV matching result</div>
         <div class="match-card">
           <div class="match-top"><div><div class="match-title" id="match-category">Waiting for analysis</div><div class="match-explanation" id="match-file">No CV recommended yet.</div></div><div class="match-score" id="match-score">—</div></div>
           <p class="match-explanation" id="match-method">Rule-based comparison will be used.</p>
           <ul class="match-reasons" id="match-reasons"></ul>
-          <div class="analysis-field" style="margin-top:16px"><label for="cv-override">Selected CV (editable)</label><select id="cv-override"><option value="">No CV recommendation yet</option><option value="CV01">CV01 — Data Analyst — Jakarta</option><option value="CV02">CV02 — Administration — Jakarta</option><option value="CV03">CV03 — Administration — Karawang</option><option value="CV04">CV04 — General Affairs — Jakarta</option><option value="CV05">CV05 — General Affairs — Karawang</option></select></div>
+          <div class="analysis-field" style="margin-top:16px"><label for="cv-override">Final CV choice — manual selection required</label><select id="cv-override"><option value="">Choose your CV manually — not pre-selected</option><option value="CV01">CV01 — Data Analyst — Jakarta</option><option value="CV02">CV02 — Administration — Jakarta</option><option value="CV03">CV03 — Administration — Karawang</option><option value="CV04">CV04 — General Affairs — Jakarta</option><option value="CV05">CV05 — General Affairs — Karawang</option></select><span class="analysis-help">The system recommends; you make the final choice. No CV is selected automatically.</span></div>
         </div>
 
         <ul class="warning-list hidden" id="analysis-warnings"></ul>
@@ -128,7 +149,7 @@
         <div class="empty-state"><div class="empty-icon">▤</div><h3>No applications yet</h3><p>Your application history will appear here once you start applying.</p><button class="text-button" id="start-applying-btn" type="button">Start your first application →</button></div>
       </section>
 
-      <footer class="footer"><span>© 2026 Post Management Data</span><span>PMD Job Application Assistant · Version 1.3.0</span></footer>
+      <footer class="footer"><span>© 2026 Post Management Data</span><span>PMD Job Application Assistant · Version 1.4.0</span></footer>
     </div>
   </main>
 </div>
@@ -142,5 +163,6 @@
   }
 </script>
 <script src="js/app.js"></script>
+<script src="js/cv-matcher.js"></script>
 </body>
 </html>
