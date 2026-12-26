@@ -1,285 +1,339 @@
 
 /**
  * PMD_JOB_APPLICATION_ASSISTANT
- * VERSION 1.4.1
- * OCR + VACANCY EXTRACTION
+ * VERSION 1.4.3
  *
- * Matching is handled by js/cv-matcher.js.
- * No email is sent by this file.
+ * OCR + VACANCY EXTRACTION
+ * Supports JPG, PNG and PDF.
+ *
+ * All DOM access uses getElementById.
+ * No dependency on a global $ function.
+ *
+ * Does not send email or save applications.
  */
 
-'use strict';
+(function () {
+  'use strict';
 
-document.addEventListener('DOMContentLoaded', () => {
+  // =====================================================
+  // GLOBAL DOM HELPER
+  // =====================================================
 
-  const $ = id => document.getElementById(id);
+  function byId(id) {
+    return document.getElementById(id);
+  }
+
+  // Expose helpers for compatibility and diagnostics.
+  window.PMD_GET_ELEMENT = byId;
+  window.$ = byId;
+  window.PMD_APP_VERSION = '1.4.3';
+
+  // =====================================================
+  // CONFIGURATION
+  // =====================================================
 
   const CONFIG = {
-    maxFileSize: 10 * 1024 * 1024,
-    maxPdfPages: 5,
-    language: 'eng+ind',
-    maxImageDimension: 2600,
-    imageScale: 2,
+    MAX_FILE_SIZE: 10 * 1024 * 1024,
+    MAX_PDF_PAGES: 5,
+    OCR_LANGUAGE: 'eng+ind',
+    MAX_IMAGE_DIMENSION: 2600,
 
-    workerPath:
+    WORKER_PATH:
       'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',
 
-    corePath:
+    CORE_PATH:
       'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.0.0',
 
-    langPath:
+    LANG_PATH:
       'https://tessdata.projectnaptha.com/4.0.0'
   };
 
-  const el = {
-    fileInput: $('vacancy-file'),
-    filePreview: $('file-preview'),
-    fileName: $('file-name'),
-    fileSize: $('file-size'),
-    uploadArea: $('upload-area'),
-    analyzeButton: $('analyze-btn'),
-    removeButton: $('remove-file'),
+  let selectedFile = null;
+  let worker = null;
+  let isProcessing = false;
 
-    ocrPanel: $('ocr-result-panel'),
-    ocrStatus: $('ocr-status'),
-    ocrProgress: $('ocr-progress-fill'),
-    ocrText: $('ocr-text'),
-    ocrMeta: $('ocr-meta'),
-    copyButton: $('copy-ocr-btn'),
+  // =====================================================
+  // ELEMENT ACCESS
+  // =====================================================
 
-    analyzeDetails: $('analyze-details-btn'),
-    reanalyze: $('reanalyze-btn'),
-    analysisPanel: $('analysis-panel'),
+  const get = id => byId(id);
 
-    toast: $('toast'),
-    uploadSection: $('upload-section'),
-    history: $('history-section')
-  };
+  function required(id) {
+    const element = get(id);
 
-  const requiredIds = [
-    'fileInput', 'filePreview', 'fileName', 'fileSize',
-    'uploadArea', 'analyzeButton', 'removeButton',
-    'ocrPanel', 'ocrStatus', 'ocrProgress', 'ocrText',
-    'ocrMeta', 'copyButton', 'analyzeDetails',
-    'analysisPanel', 'toast'
-  ];
-
-  for (const id of requiredIds) {
-    if (!el[id]) {
+    if (!element) {
       console.error('Missing HTML element:', id);
-      return;
     }
+
+    return element;
   }
 
-  let selectedFile = null;
-  let processing = false;
-  let worker = null;
+  // =====================================================
+  // INITIALIZATION
+  // =====================================================
 
-  // ==================================================
-  // 1. GENERAL UTILITIES
-  // ==================================================
+  function initialize() {
+    const ids = [
+      'vacancy-file',
+      'file-preview',
+      'file-name',
+      'file-size',
+      'upload-area',
+      'analyze-btn',
+      'remove-file',
+      'ocr-result-panel',
+      'ocr-status',
+      'ocr-progress-fill',
+      'ocr-text',
+      'ocr-meta',
+      'copy-ocr-btn',
+      'analyze-details-btn',
+      'analysis-panel',
+      'toast'
+    ];
+
+    for (const id of ids) {
+      if (!required(id)) {
+        console.error('PMD initialization stopped.');
+        return;
+      }
+    }
+
+    bindFileEvents();
+    bindOCRButtons();
+    bindNavigation();
+
+    console.log(
+      'PMD Job Application Assistant v1.4.3 ready.'
+    );
+  }
+
+  // =====================================================
+  // TOAST
+  // =====================================================
 
   function showToast(message) {
-    el.toast.textContent = message;
-    el.toast.classList.add('show');
+    const toast = get('toast');
+
+    if (!toast) return;
+
+    toast.textContent = message;
+    toast.classList.add('show');
 
     clearTimeout(showToast.timer);
 
     showToast.timer = setTimeout(() => {
-      el.toast.classList.remove('show');
+      toast.classList.remove('show');
     }, 3500);
   }
 
-  function updateProgress(message, percentage) {
-    el.ocrStatus.textContent = message;
+  // =====================================================
+  // PROGRESS
+  // =====================================================
 
-    if (percentage !== undefined) {
-      const value = Math.max(0, Math.min(100, percentage));
-      el.ocrProgress.style.width = value + '%';
+  function updateProgress(message, percentage) {
+    const status = get('ocr-status');
+    const bar = get('ocr-progress-fill');
+
+    if (status) {
+      status.textContent = message;
+    }
+
+    if (bar && percentage !== undefined) {
+      const value = Math.max(
+        0,
+        Math.min(100, percentage)
+      );
+
+      bar.style.width = value + '%';
     }
   }
 
-  function formatFileSize(bytes) {
+  // =====================================================
+  // FILE UTILITIES
+  // =====================================================
+
+  function formatSize(bytes) {
     if (bytes < 1024) return bytes + ' B';
 
-    if (bytes < 1024 * 1024) {
+    if (bytes < 1048576) {
       return (bytes / 1024).toFixed(1) + ' KB';
     }
 
-    return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+    return (bytes / 1048576).toFixed(2) + ' MB';
   }
-
-  function normalize(text) {
-    return String(text || '')
-      .replace(/\r/g, '\n')
-      .replace(/[ \t]+\n/g, '\n')
-      .replace(/\n{3,}/g, '\n\n')
-      .trim();
-  }
-
-  function setField(id, value) {
-    const field = $(id);
-    if (field) field.value = value || '';
-  }
-
-  function splitLines(text) {
-    return normalize(text)
-      .split(/\n+/)
-      .map(x => x.trim())
-      .filter(Boolean);
-  }
-
-  // ==================================================
-  // 2. FILE VALIDATION
-  // ==================================================
 
   function validateFile(file) {
     if (!file) {
       return {
         valid: false,
-        message: 'Pilih file terlebih dahulu.'
+        message: 'Please select a file.'
       };
     }
 
-    const ext = file.name.split('.').pop().toLowerCase();
+    const extension = file.name
+      .split('.')
+      .pop()
+      .toLowerCase();
 
-    if (!['jpg', 'jpeg', 'png', 'pdf'].includes(ext)) {
+    if (!['jpg', 'jpeg', 'png', 'pdf'].includes(extension)) {
       return {
         valid: false,
-        message: 'Format yang didukung JPG, JPEG, PNG dan PDF.'
+        message: 'Supported formats: JPG, PNG and PDF.'
       };
     }
 
     if (!file.size) {
       return {
         valid: false,
-        message: 'File kosong.'
+        message: 'File is empty.'
       };
     }
 
-    if (file.size > CONFIG.maxFileSize) {
+    if (file.size > CONFIG.MAX_FILE_SIZE) {
       return {
         valid: false,
-        message: 'Ukuran maksimal file adalah 10 MB.'
+        message: 'Maximum file size is 10 MB.'
       };
     }
 
     return {
       valid: true,
-      extension: ext
+      extension
     };
   }
 
+  // =====================================================
+  // SELECT FILE
+  // =====================================================
+
   function selectFile(file) {
-    if (processing) {
-      showToast('Tunggu proses OCR selesai.');
+    if (isProcessing) {
+      showToast('Please wait for OCR to finish.');
       return;
     }
 
-    const result = validateFile(file);
+    const validation = validateFile(file);
 
-    if (!result.valid) {
-      showToast(result.message);
+    if (!validation.valid) {
+      showToast(validation.message);
       return;
     }
 
     selectedFile = file;
 
-    el.fileName.textContent = file.name;
-    el.fileSize.textContent = formatFileSize(file.size);
+    get('file-name').textContent = file.name;
+    get('file-size').textContent = formatSize(file.size);
 
-    el.filePreview.classList.remove('hidden');
-    el.analyzeButton.disabled = false;
-    el.analyzeButton.textContent = 'Analyze Job Vacancy →';
+    get('file-preview').classList.remove('hidden');
 
-    el.ocrPanel.classList.add('hidden');
-    el.analysisPanel.classList.add('hidden');
+    get('analyze-btn').disabled = false;
+    get('analyze-btn').textContent =
+      'Analyze Job Vacancy →';
 
-    el.ocrText.value = '';
-    el.ocrMeta.textContent = 'No text extracted';
-    el.analyzeDetails.disabled = true;
+    get('ocr-result-panel').classList.add('hidden');
+    get('analysis-panel').classList.add('hidden');
+
+    get('ocr-text').value = '';
+    get('ocr-meta').textContent = 'No text extracted';
+
+    get('analyze-details-btn').disabled = true;
 
     window.PMD_EXTRACTION_WARNINGS = [];
 
     updateProgress('Waiting for OCR process...', 0);
 
-    showToast('File berhasil dipilih.');
+    showToast('File successfully selected.');
   }
 
-  el.fileInput.addEventListener('change', event => {
-    if (event.target.files[0]) {
-      selectFile(event.target.files[0]);
-    }
-  });
+  // =====================================================
+  // FILE EVENTS
+  // =====================================================
 
-  el.uploadArea.addEventListener('dragover', event => {
-    event.preventDefault();
-    el.uploadArea.classList.add('drag-active');
-  });
+  function bindFileEvents() {
+    const input = get('vacancy-file');
+    const upload = get('upload-area');
+    const remove = get('remove-file');
 
-  el.uploadArea.addEventListener('dragleave', () => {
-    el.uploadArea.classList.remove('drag-active');
-  });
+    input.addEventListener('change', event => {
+      if (event.target.files[0]) {
+        selectFile(event.target.files[0]);
+      }
+    });
 
-  el.uploadArea.addEventListener('drop', event => {
-    event.preventDefault();
-    el.uploadArea.classList.remove('drag-active');
+    upload.addEventListener('dragover', event => {
+      event.preventDefault();
+      upload.classList.add('drag-active');
+    });
 
-    if (event.dataTransfer.files[0]) {
-      selectFile(event.dataTransfer.files[0]);
-    }
-  });
+    upload.addEventListener('dragleave', () => {
+      upload.classList.remove('drag-active');
+    });
 
-  el.removeButton.addEventListener('click', async () => {
-    if (processing) {
-      showToast('Tunggu OCR selesai.');
-      return;
-    }
+    upload.addEventListener('drop', event => {
+      event.preventDefault();
 
-    selectedFile = null;
+      upload.classList.remove('drag-active');
 
-    el.fileInput.value = '';
-    el.filePreview.classList.add('hidden');
-    el.analyzeButton.disabled = true;
-    el.ocrPanel.classList.add('hidden');
-    el.analysisPanel.classList.add('hidden');
+      if (event.dataTransfer.files[0]) {
+        selectFile(event.dataTransfer.files[0]);
+      }
+    });
 
-    await cleanupWorker();
+    remove.addEventListener('click', async () => {
+      if (isProcessing) {
+        showToast('Please wait for OCR to finish.');
+        return;
+      }
 
-    showToast('File dihapus.');
-  });
+      selectedFile = null;
+      input.value = '';
 
-  // ==================================================
-  // 3. TESSERACT OCR WORKER
-  // ==================================================
+      get('file-preview').classList.add('hidden');
+      get('ocr-result-panel').classList.add('hidden');
+      get('analysis-panel').classList.add('hidden');
+
+      get('analyze-btn').disabled = true;
+
+      await cleanupWorker();
+
+      showToast('File removed.');
+    });
+  }
+
+  // =====================================================
+  // TESSERACT WORKER
+  // =====================================================
 
   async function createWorker() {
     if (worker) return worker;
 
     if (!window.Tesseract) {
       throw new Error(
-        'Tesseract.js tidak termuat. Periksa koneksi internet.'
+        'Tesseract.js was not loaded. Check internet connection.'
       );
     }
 
     updateProgress('Initializing OCR engine...', 0);
 
-    worker = await Tesseract.createWorker(
-      CONFIG.language,
+    worker = await window.Tesseract.createWorker(
+      CONFIG.OCR_LANGUAGE,
       1,
       {
-        workerPath: CONFIG.workerPath,
-        corePath: CONFIG.corePath,
-        langPath: CONFIG.langPath,
+        workerPath: CONFIG.WORKER_PATH,
+        corePath: CONFIG.CORE_PATH,
+        langPath: CONFIG.LANG_PATH,
 
         logger: message => {
           if (message.status === 'recognizing text') {
             updateProgress(
-              'Reading image text...',
+              'Reading text...',
               (message.progress || 0) * 100
             );
           } else if (message.status) {
-            updateProgress('OCR: ' + message.status);
+            updateProgress(
+              'OCR: ' + message.status
+            );
           }
         }
       }
@@ -288,11 +342,21 @@ document.addEventListener('DOMContentLoaded', () => {
     return worker;
   }
 
-  // ==================================================
-  // 4. IMAGE PREPARATION
-  // ==================================================
+  async function recognizeCanvas(canvas) {
+    const engine = await createWorker();
+    const result = await engine.recognize(canvas);
 
-  async function imageToCanvas(file) {
+    return {
+      text: (result.data.text || '').trim(),
+      confidence: Number(result.data.confidence || 0)
+    };
+  }
+
+  // =====================================================
+  // IMAGE PREPARATION
+  // =====================================================
+
+  async function prepareImage(file) {
     const bitmap = await createImageBitmap(file);
 
     const largest = Math.max(
@@ -301,8 +365,8 @@ document.addEventListener('DOMContentLoaded', () => {
     );
 
     const scale = Math.min(
-      CONFIG.imageScale,
-      CONFIG.maxImageDimension / largest
+      2,
+      CONFIG.MAX_IMAGE_DIMENSION / largest
     );
 
     const canvas = document.createElement('canvas');
@@ -321,7 +385,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     context.imageSmoothingEnabled = true;
     context.imageSmoothingQuality = 'high';
-    context.filter = 'contrast(1.1)';
+    context.filter = 'contrast(1.08)';
 
     context.drawImage(
       bitmap,
@@ -338,26 +402,14 @@ document.addEventListener('DOMContentLoaded', () => {
     return canvas;
   }
 
-  async function recognizeCanvas(canvas) {
-    const ocr = await createWorker();
-
-    const result = await ocr.recognize(canvas);
-
-    return {
-      text: (result.data.text || '').trim(),
-      confidence: Number(result.data.confidence || 0)
-    };
-  }
-
-  // ==================================================
-  // 5. IMAGE OCR
-  // ==================================================
+  // =====================================================
+  // IMAGE OCR
+  // =====================================================
 
   async function processImage(file) {
     updateProgress('Preparing image...', 0);
 
-    const canvas = await imageToCanvas(file);
-
+    const canvas = await prepareImage(file);
     const result = await recognizeCanvas(canvas);
 
     canvas.width = 0;
@@ -371,59 +423,63 @@ document.addEventListener('DOMContentLoaded', () => {
     };
   }
 
-  // ==================================================
-  // 6. PDF OCR
-  // ==================================================
+  // =====================================================
+  // PDF OCR
+  // =====================================================
 
-  async function processPdf(file) {
+  async function processPDF(file) {
     if (!window.pdfjsLib) {
-      throw new Error('PDF.js tidak berhasil dimuat.');
+      throw new Error('PDF.js was not loaded.');
     }
 
     updateProgress('Opening PDF...', 0);
 
     const buffer = await file.arrayBuffer();
 
-    const pdf = await pdfjsLib.getDocument({
+    const pdf = await window.pdfjsLib.getDocument({
       data: new Uint8Array(buffer)
     }).promise;
 
-    const limit = Math.min(
+    const pages = Math.min(
       pdf.numPages,
-      CONFIG.maxPdfPages
+      CONFIG.MAX_PDF_PAGES
     );
 
     const output = [];
-    let scanned = 0;
-    let digital = 0;
+
+    let scannedPages = 0;
+    let digitalPages = 0;
     let confidenceTotal = 0;
 
-    for (let number = 1; number <= limit; number++) {
-      const page = await pdf.getPage(number);
-
+    for (let number = 1; number <= pages; number++) {
       updateProgress(
-        'Processing PDF page ' + number + ' of ' + limit,
-        ((number - 1) / limit) * 100
+        'Processing PDF page ' + number + ' of ' + pages,
+        ((number - 1) / pages) * 100
       );
 
+      const page = await pdf.getPage(number);
       const content = await page.getTextContent();
 
       const digitalText = content.items
-        .map(item => item.str + (item.hasEOL ? '\n' : ' '))
+        .map(item =>
+          item.str + (item.hasEOL ? '\n' : ' ')
+        )
         .join('')
         .trim();
 
       if (digitalText.replace(/\s/g, '').length >= 25) {
-        digital++;
+        digitalPages++;
 
         output.push(
-          '--- PAGE ' + number + ' ---\n' + digitalText
+          '--- PAGE ' + number + ' ---\n' +
+          digitalText
         );
-
       } else {
-        scanned++;
+        scannedPages++;
 
-        const viewport = page.getViewport({ scale: 2 });
+        const viewport = page.getViewport({
+          scale: 2
+        });
 
         const canvas = document.createElement('canvas');
 
@@ -442,7 +498,8 @@ document.addEventListener('DOMContentLoaded', () => {
         confidenceTotal += result.confidence;
 
         output.push(
-          '--- PAGE ' + number + ' ---\n' + result.text
+          '--- PAGE ' + number + ' ---\n' +
+          result.text
         );
 
         canvas.width = 0;
@@ -450,47 +507,51 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
 
-    if (pdf.numPages > CONFIG.maxPdfPages) {
+    if (pdf.numPages > pages) {
       output.push(
-        '[Only the first ' +
-        CONFIG.maxPdfPages +
-        ' of ' +
-        pdf.numPages +
-        ' pages were processed.]'
+        '[Only the first ' + pages +
+        ' of ' + pdf.numPages +
+        ' PDF pages were processed.]'
       );
     }
 
     return {
       text: output.join('\n\n'),
-      confidence: scanned
-        ? confidenceTotal / scanned
+
+      confidence: scannedPages
+        ? confidenceTotal / scannedPages
         : 100,
+
       source: 'PDF extraction + OCR',
-      pagesProcessed: limit,
-      digitalPages: digital,
-      scannedPages: scanned
+      pagesProcessed: pages,
+      scannedPages,
+      digitalPages
     };
   }
+
+  // =====================================================
+  // CLEANUP WORKER
+  // =====================================================
 
   async function cleanupWorker() {
     if (!worker) return;
 
-    const oldWorker = worker;
+    const current = worker;
     worker = null;
 
     try {
-      await oldWorker.terminate();
+      await current.terminate();
     } catch (error) {
-      console.warn('Worker cleanup:', error);
+      console.warn('OCR worker cleanup:', error);
     }
   }
 
-  // ==================================================
-  // 7. RUN OCR
-  // ==================================================
+  // =====================================================
+  // RUN OCR
+  // =====================================================
 
   async function runOCR() {
-    if (!selectedFile || processing) return;
+    if (!selectedFile || isProcessing) return;
 
     const validation = validateFile(selectedFile);
 
@@ -499,98 +560,146 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    processing = true;
+    isProcessing = true;
 
-    el.analyzeButton.disabled = true;
-    el.removeButton.disabled = true;
-    el.analyzeButton.textContent = 'Processing OCR...';
+    const button = get('analyze-btn');
 
-    el.ocrPanel.classList.remove('hidden');
-    el.analysisPanel.classList.add('hidden');
+    button.disabled = true;
+    button.textContent = 'Processing OCR...';
 
-    el.ocrText.value = '';
-    el.ocrMeta.textContent = 'Processing...';
-    el.analyzeDetails.disabled = true;
+    get('remove-file').disabled = true;
+
+    get('ocr-result-panel').classList.remove('hidden');
+    get('analysis-panel').classList.add('hidden');
+
+    get('ocr-text').value = '';
+    get('ocr-meta').textContent = 'Processing...';
+
+    get('analyze-details-btn').disabled = true;
 
     try {
       const result = validation.extension === 'pdf'
-        ? await processPdf(selectedFile)
+        ? await processPDF(selectedFile)
         : await processImage(selectedFile);
 
-      const text = normalize(result.text);
+      const text = normalizeText(result.text);
 
       if (text.length < 10) {
         throw new Error(
-          'Tidak ada teks yang berhasil dibaca.'
+          'No usable text was recognized. Try a clearer image.'
         );
       }
 
-      el.ocrText.value = text;
+      get('ocr-text').value = text;
 
-      let metadata = result.source +
+      let metadata =
+        result.source +
         ' · Confidence: ' +
-        result.confidence.toFixed(1) + '%';
+        result.confidence.toFixed(1) +
+        '%';
 
       if (result.pagesProcessed) {
         metadata +=
-          ' · ' + result.pagesProcessed + ' halaman';
+          ' · ' + result.pagesProcessed + ' pages';
       }
 
       if (typeof result.scannedPages === 'number') {
         metadata +=
-          ' · ' + result.scannedPages + ' scan' +
-          ' · ' + result.digitalPages + ' digital';
+          ' · ' + result.scannedPages +
+          ' scanned · ' + result.digitalPages +
+          ' digital';
       }
 
-      el.ocrMeta.textContent = metadata;
+      get('ocr-meta').textContent = metadata;
 
       updateProgress(
-        'OCR completed. Review and correct extracted text.',
+        'OCR completed. Review the extracted text below.',
         100
       );
 
-      el.analyzeDetails.disabled = false;
+      get('analyze-details-btn').disabled = false;
 
-      showToast('OCR selesai. Silakan periksa hasilnya.');
+      showToast(
+        'OCR completed. Review and correct the text.'
+      );
 
-      el.ocrPanel.scrollIntoView({
+      get('ocr-result-panel').scrollIntoView({
         behavior: 'smooth',
         block: 'start'
       });
 
     } catch (error) {
-      console.error('OCR error:', error);
+      console.error('OCR ERROR:', error);
 
       updateProgress(
         'OCR failed: ' + error.message
       );
 
-      el.ocrMeta.textContent = 'Processing failed';
+      get('ocr-meta').textContent = 'Processing failed';
 
-      showToast('OCR gagal: ' + error.message);
+      showToast(
+        'OCR error: ' + error.message
+      );
 
     } finally {
       await cleanupWorker();
 
-      processing = false;
+      isProcessing = false;
 
-      el.analyzeButton.disabled = false;
-      el.removeButton.disabled = false;
-      el.analyzeButton.textContent = 'Analyze Job Vacancy →';
+      button.disabled = false;
+      button.textContent = 'Analyze Job Vacancy →';
+
+      get('remove-file').disabled = false;
     }
   }
 
-  el.analyzeButton.addEventListener('click', runOCR);
+  function normalizeText(text) {
+    return String(text || '')
+      .replace(/\r/g, '\n')
+      .replace(/[ \t]+\n/g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  }
 
-  // ==================================================
-  // 8. COPY TEXT
-  // ==================================================
+  // =====================================================
+  // BUTTON EVENTS
+  // =====================================================
 
-  el.copyButton.addEventListener('click', async () => {
-    const text = el.ocrText.value;
+  function bindOCRButtons() {
+    get('analyze-btn').addEventListener(
+      'click',
+      runOCR
+    );
+
+    get('copy-ocr-btn').addEventListener(
+      'click',
+      copyOCRText
+    );
+
+    get('analyze-details-btn').addEventListener(
+      'click',
+      analyzeVacancy
+    );
+
+    if (get('reanalyze-btn')) {
+      get('reanalyze-btn').addEventListener(
+        'click',
+        analyzeVacancy
+      );
+    }
+
+    bindContactVerification();
+  }
+
+  // =====================================================
+  // COPY OCR TEXT
+  // =====================================================
+
+  async function copyOCRText() {
+    const text = get('ocr-text').value;
 
     if (!text.trim()) {
-      showToast('Belum ada teks untuk disalin.');
+      showToast('No text available to copy.');
       return;
     }
 
@@ -598,59 +707,80 @@ document.addEventListener('DOMContentLoaded', () => {
       if (navigator.clipboard && window.isSecureContext) {
         await navigator.clipboard.writeText(text);
       } else {
-        el.ocrText.focus();
-        el.ocrText.select();
+        const textarea = get('ocr-text');
+
+        textarea.focus();
+        textarea.select();
 
         if (!document.execCommand('copy')) {
-          throw new Error('Copy failed');
+          throw new Error('Copy command failed.');
         }
       }
 
-      showToast('Teks berhasil disalin.');
+      showToast('OCR text copied.');
 
     } catch (error) {
-      showToast('Copy gagal. Salin secara manual.');
+      showToast('Copy failed. Please copy manually.');
     }
-  });
+  }
 
-  // ==================================================
-  // 9. COMPANY EXTRACTION
-  // ==================================================
+  // =====================================================
+  // BASIC TEXT EXTRACTION
+  // =====================================================
 
-  function extractCompany(text) {
-    const lines = splitLines(text);
+  function firstMatch(text, patterns) {
+    for (const pattern of patterns) {
+      const match = text.match(pattern);
 
-    for (const line of lines) {
-      const explicit = line.match(
-        /^(?:company|employer|company name|perusahaan)\s*[:\-]\s*(.+)$/i
-      );
-
-      if (explicit) {
-        return explicit[1].trim();
-      }
-
-      const pt = line.match(
-        /\bPT\.?\s+[A-Z][A-Za-z0-9&.'-]*(?:\s+[A-Z][A-Za-z0-9&.'-]*){0,5}/
-      );
-
-      if (pt) {
-        return pt[0].trim();
+      if (match && match[1]) {
+        return match[1].trim();
       }
     }
 
-    // Never use the recruiter's name or email-domain as the employer.
     return '';
   }
 
-  // ==================================================
-  // 10. POSITION EXTRACTION
-  // ==================================================
+  function lines(text) {
+    return normalizeText(text)
+      .split(/\n+/)
+      .map(x => x.trim())
+      .filter(Boolean);
+  }
+
+  // =====================================================
+  // COMPANY EXTRACTION
+  // =====================================================
+
+  function extractCompany(text) {
+    const explicit = firstMatch(text, [
+      /(?:company|employer|company name|perusahaan)\s*[:\-]\s*([^\n]+)/i
+    ]);
+
+    if (explicit) return explicit;
+
+    for (const line of lines(text)) {
+      const match = line.match(
+        /\bPT\.?\s+[A-Z][A-Za-z0-9&.'-]*(?:\s+[A-Z][A-Za-z0-9&.'-]*){0,5}/
+      );
+
+      if (match) return match[0].trim();
+    }
+
+    // Do not treat a recruiter name or email domain
+    // as the employer without direct evidence.
+    return '';
+  }
+
+  // =====================================================
+  // POSITION EXTRACTION
+  // =====================================================
 
   function extractPosition(text) {
-    const knownTitles = [
+    const known = [
       'General Affairs Manager',
       'General Affairs Supervisor',
       'General Affairs Officer',
+      'General Affairs Administrator',
       'Administration Officer',
       'Administrative Officer',
       'Administration Manager',
@@ -663,65 +793,56 @@ document.addEventListener('DOMContentLoaded', () => {
       'HESC Transport Supervisor',
       'Transport Supervisor',
       'Procurement Officer',
-      'Facility Management Officer',
       'Facility Manager',
-      'Asset Management Officer'
+      'Facility Management Officer'
     ];
 
-    // Prefer exact known job titles over OCR fragments.
-    for (const title of knownTitles) {
+    for (const title of known) {
       const escaped = title.replace(
         /[.*+?^${}()|[\]\\]/g,
         '\\$&'
       );
 
-      const pattern = new RegExp(
+      const regex = new RegExp(
         '\\b' + escaped + '\\b',
         'i'
       );
 
-      const match = text.match(pattern);
-
-      if (match) {
+      if (regex.test(text)) {
         return title;
       }
     }
 
-    const lines = splitLines(text);
-
-    for (const line of lines) {
-      const match = line.match(
-        /(?:position|job title|vacancy|posisi|jabatan)\s*[:\-–—]\s*([^\n]+)/i
-      );
-
-      if (match) {
-        return match[1]
-          .replace(/^[\s\-–—:]+/, '')
-          .replace(/\s+[A-Z]$/, '')
-          .trim();
-      }
-    }
-
-    return '';
+    return firstMatch(text, [
+      /(?:position|job title|job vacancy|posisi|jabatan)\s*[:\-–—]\s*([^\n]+)/i
+    ]);
   }
 
-  // ==================================================
-  // 11. LOCATION EXTRACTION
-  // ==================================================
+  // =====================================================
+  // LOCATION EXTRACTION
+  // =====================================================
 
   function extractLocation(text) {
-    const explicit = text.match(
+    const explicit = firstMatch(text, [
       /(?:job location|work location|location|lokasi|penempatan)\s*[:\-]\s*([^\n]+)/i
-    );
+    ]);
 
     if (explicit) {
-      return explicit[1].trim().replace(/[.,;]+$/, '');
+      return explicit.replace(/[.,;]+$/, '').trim();
     }
 
     const cities = [
-      'Jakarta', 'Karawang', 'Bandung', 'Bogor',
-      'Bekasi', 'Tangerang', 'Depok', 'Surabaya',
-      'Semarang', 'Cikarang', 'Sentul'
+      'Jakarta',
+      'Karawang',
+      'Bandung',
+      'Bogor',
+      'Bekasi',
+      'Tangerang',
+      'Depok',
+      'Surabaya',
+      'Semarang',
+      'Cikarang',
+      'Sentul'
     ];
 
     for (const city of cities) {
@@ -733,33 +854,46 @@ document.addEventListener('DOMContentLoaded', () => {
     return '';
   }
 
-  // ==================================================
-  // 12. LANGUAGE DETECTION
-  // ==================================================
+  // =====================================================
+  // LANGUAGE DETECTION
+  // =====================================================
 
   function detectLanguage(text) {
     const value = text.toLowerCase();
 
     const english = [
-      'requirements', 'responsibilities',
-      'qualifications', 'experience',
-      'education', 'job description',
-      'how to apply', 'apply now',
-      'fresh graduate', 'minimum',
-      'bachelor', 'preferred'
+      'requirements',
+      'responsibilities',
+      'qualifications',
+      'experience',
+      'education',
+      'job description',
+      'how to apply',
+      'apply now',
+      'fresh graduate',
+      'minimum',
+      'bachelor',
+      'preferred'
     ];
 
     const indonesian = [
-      'persyaratan', 'kualifikasi',
-      'pengalaman', 'pendidikan',
-      'tanggung jawab', 'lowongan kerja',
-      'cara melamar', 'dibutuhkan',
-      'penempatan', 'minimal',
-      'lulusan baru', 'diutamakan'
+      'persyaratan',
+      'kualifikasi',
+      'pengalaman',
+      'pendidikan',
+      'tanggung jawab',
+      'lowongan kerja',
+      'cara melamar',
+      'dibutuhkan',
+      'penempatan',
+      'minimal',
+      'lulusan baru',
+      'diutamakan'
     ];
 
     const count = list => list.reduce(
-      (sum, term) => sum + (value.includes(term) ? 1 : 0),
+      (total, term) =>
+        total + (value.includes(term) ? 1 : 0),
       0
     );
 
@@ -772,27 +906,21 @@ document.addEventListener('DOMContentLoaded', () => {
     return 'UNKNOWN';
   }
 
-  // ==================================================
-  // 13. EXPERIENCE EXTRACTION
-  // ==================================================
+  // =====================================================
+  // EXPERIENCE EXTRACTION
+  // =====================================================
 
   function extractExperience(text) {
-    const patterns = [
-      /minimum\s*(\d+)\s*[-–]\s*(\d+)\s*years?/i,
-      /(\d+)\s*[-–]\s*(\d+)\s*years?\s+of\s+experience/i,
-      /at least\s*(\d+)\s*years?/i
-    ];
+    const range = text.match(
+      /(?:minimum|min\.?|at least)?\s*(\d+)\s*[-–]\s*(\d+)\s*(?:years?|tahun)/i
+    );
 
-    for (const pattern of patterns) {
-      const match = text.match(pattern);
-
-      if (match) {
-        return match[1] + '–' + match[2] + ' years';
-      }
+    if (range) {
+      return range[1] + '–' + range[2] + ' years';
     }
 
     const single = text.match(
-      /minimum\s*(\d+)\+?\s*years?/i
+      /(?:minimum|min\.?|at least)\s*(\d+)\+?\s*(?:years?|tahun)/i
     );
 
     if (single) {
@@ -806,13 +934,11 @@ document.addEventListener('DOMContentLoaded', () => {
     return '';
   }
 
-  // ==================================================
-  // 14. EDUCATION EXTRACTION
-  // ==================================================
+  // =====================================================
+  // EDUCATION EXTRACTION
+  // =====================================================
 
   function extractEducation(text) {
-    const lines = splitLines(text);
-
     const patterns = [
       /bachelor/i,
       /master/i,
@@ -823,37 +949,34 @@ document.addEventListener('DOMContentLoaded', () => {
       /\bD4\b/i,
       /\bS1\b/i,
       /\bS2\b/i,
-      /degree/i,
       /education/i,
       /pendidikan/i
     ];
 
-    const found = lines.filter(line =>
+    const found = lines(text).filter(line =>
       patterns.some(pattern => pattern.test(line))
     );
 
     return [...new Set(found)].slice(0, 5).join(' | ');
   }
 
-  // ==================================================
-  // 15. EMAIL VALIDATION
-  // ==================================================
+  // =====================================================
+  // EMAIL EXTRACTION
+  // =====================================================
 
   function extractEmails(text) {
     const valid = [];
     const suspicious = [];
 
-    const emailRegex =
+    const regex =
       /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/ig;
 
-    const lines = splitLines(text);
-
-    for (let line of lines) {
+    for (let line of lines(text)) {
       if (!line.includes('@')) continue;
 
       line = line
         .replace(
-          /^.*?(?:send.*?to|email|e-mail|contact)\s*[:\-]?\s*/i,
+          /^.*?(?:send.*?to|e-mail|email|contact)\s*[:\-]?\s*/i,
           ''
         )
         .trim();
@@ -864,27 +987,27 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const localPart = line.slice(0, atIndex).trim();
 
-      // A space in the local part is suspicious.
-      // Never invent a missing dot or character.
+      // Protect against OCR that inserts a space inside an address.
+      // Never invent missing punctuation.
       if (/\s/.test(localPart)) {
         suspicious.push(line);
         continue;
       }
 
-      const matches = line.match(emailRegex) || [];
+      const found = line.match(regex) || [];
 
-      if (!matches.length) {
+      if (!found.length) {
         suspicious.push(line);
         continue;
       }
 
-      matches.forEach(address => {
-        const clean = address.trim();
+      found.forEach(address => {
+        const email = address.trim();
 
         if (
-          /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(clean)
+          /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(email)
         ) {
-          valid.push(clean);
+          valid.push(email);
         } else {
           suspicious.push(line);
         }
@@ -897,11 +1020,11 @@ document.addEventListener('DOMContentLoaded', () => {
     };
   }
 
-  // ==================================================
-  // 16. APPLICATION LINK
-  // ==================================================
+  // =====================================================
+  // APPLICATION LINK
+  // =====================================================
 
-  function extractApplicationLink(text) {
+  function extractLink(text) {
     const match = text.match(
       /(?:https?:\/\/|www\.|bit\.ly\/|forms\.gle\/|s\.id\/)[^\s<>"')]+/i
     );
@@ -911,11 +1034,11 @@ document.addEventListener('DOMContentLoaded', () => {
       : '';
   }
 
-  // ==================================================
-  // 17. APPLICATION CHANNEL
-  // ==================================================
+  // =====================================================
+  // APPLICATION CHANNEL
+  // =====================================================
 
-  function detectApplicationChannel(text, contacts, link) {
+  function detectChannel(text, contacts, link) {
     if (
       contacts.valid.length ||
       contacts.suspicious.length
@@ -936,14 +1059,14 @@ document.addEventListener('DOMContentLoaded', () => {
     return 'UNKNOWN';
   }
 
-  // ==================================================
-  // 18. DETECTED SKILLS
-  // ==================================================
+  // =====================================================
+  // SKILL EXTRACTION
+  // =====================================================
 
   function extractSkills(text) {
     const value = text.toLowerCase();
 
-    const skills = {
+    const dictionary = {
       'Microsoft Excel': ['excel'],
       'Microsoft Office': ['microsoft office', 'ms office'],
       'Google Sheets': ['google sheets'],
@@ -954,14 +1077,14 @@ document.addEventListener('DOMContentLoaded', () => {
       'Forecasting': ['forecasting', 'moving average'],
       'CRM': ['crm', 'customer relationship management'],
       'Customer Service': ['customer service', 'customer support'],
-      'Asset Management': ['asset management'],
-      'Facility Management': ['facility management'],
+      'Asset Management': ['asset management', 'assets'],
+      'Facility Management': ['facility management', 'facilities'],
       'Vendor Management': ['vendor management'],
       'Procurement': ['procurement'],
       'Inventory Management': ['inventory management', 'inventory'],
       'Document Management': ['document management', 'documentation'],
       'Maintenance': ['maintenance'],
-      'Budget Control': ['budget control', 'budget management'],
+      'Budget Control': ['budget control', 'budget management', 'budgeting'],
       'Communication': ['communication'],
       'Negotiation': ['negotiation'],
       'Leadership': ['leadership'],
@@ -970,51 +1093,47 @@ document.addEventListener('DOMContentLoaded', () => {
       'WMS': ['wms', 'warehouse management system']
     };
 
-    const result = [];
-
-    for (const [label, aliases] of Object.entries(skills)) {
-      if (aliases.some(alias => value.includes(alias))) {
-        result.push(label);
-      }
-    }
-
-    return result;
+    return Object.entries(dictionary)
+      .filter(([label, terms]) =>
+        terms.some(term => value.includes(term))
+      )
+      .map(([label]) => label);
   }
 
-  // ==================================================
-  // 19. EXTRACTION WARNINGS
-  // ==================================================
+  // =====================================================
+  // EXTRACTION WARNINGS
+  // =====================================================
 
-  function buildExtractionWarnings(data) {
+  function buildWarnings(data) {
     const warnings = [];
 
     if (!data.company) {
       warnings.push(
-        'Company name was not identified confidently. The recruiter name or email domain has not been treated as the employer. Please fill in the company from the original vacancy.'
+        'Company name was not identified confidently. Enter it manually using the original job posting.'
       );
     }
 
     if (!data.position) {
       warnings.push(
-        'Job position was not detected confidently. Enter it manually.'
+        'Job title was not identified confidently. Enter it manually.'
       );
     }
 
     if (!data.location) {
       warnings.push(
-        'Job location is not visible or was not detected. Select the CV region manually.'
+        'Job location was not detected. Choose the CV region manually.'
       );
     }
 
     if (data.language === 'UNKNOWN') {
       warnings.push(
-        'Application language is uncertain. Select it manually.'
+        'Application language is uncertain. Choose it manually.'
       );
     }
 
     if (data.contacts.suspicious.length) {
       warnings.push(
-        'Some email/contact text contains suspicious OCR characters. Verify and correct it against the original vacancy.'
+        'Some contact lines contain suspicious OCR text. Verify them against the original posting.'
       );
     }
 
@@ -1023,30 +1142,77 @@ document.addEventListener('DOMContentLoaded', () => {
       !data.link
     ) {
       warnings.push(
-        'Application channel was not detected. Check the original vacancy for email, QR code or online form instructions.'
+        'Application channel was not identified.'
+      );
+    }
+
+    if (
+      data.channel === 'QR_CODE' &&
+      !data.link
+    ) {
+      warnings.push(
+        'QR destination has not been decoded. Verify the QR code manually.'
       );
     }
 
     return warnings;
   }
 
-  // ==================================================
-  // 20. DISPLAY EXTRACTED DATA
-  // ==================================================
+  // =====================================================
+  // DISPLAY SKILLS
+  // =====================================================
 
-  function renderVacancyExtraction() {
-    const text = normalize(el.ocrText.value);
+  function renderSkills(skills) {
+    const container = get('analysis-skills');
+
+    container.replaceChildren();
+
+    if (!skills.length) {
+      const note = document.createElement('span');
+      note.className = 'analysis-help';
+      note.textContent = 'No specific skills detected.';
+      container.appendChild(note);
+      return;
+    }
+
+    skills.forEach(skill => {
+      const tag = document.createElement('span');
+      tag.className = 'skill-tag';
+      tag.textContent = skill;
+      container.appendChild(tag);
+    });
+  }
+
+  // =====================================================
+  // POPULATE VACANCY FIELDS
+  // =====================================================
+
+  function setValue(id, value) {
+    const field = get(id);
+    if (field) field.value = value || '';
+  }
+
+  // =====================================================
+  // MAIN EXTRACTION ACTION
+  // =====================================================
+
+  function analyzeVacancy() {
+    const text = normalizeText(
+      get('ocr-text').value
+    );
 
     if (text.length < 20) {
       showToast(
-        'Teks terlalu pendek untuk dianalisis.'
+        'The extracted text is too short. Please review OCR.'
       );
       return;
     }
 
     const contacts = extractEmails(text);
+    const link = extractLink(text);
 
     const data = {
+      text: text,
       company: extractCompany(text),
       position: extractPosition(text),
       location: extractLocation(text),
@@ -1054,132 +1220,99 @@ document.addEventListener('DOMContentLoaded', () => {
       experience: extractExperience(text),
       education: extractEducation(text),
       contacts: contacts,
-      link: extractApplicationLink(text),
-      channel: '',
+      link: link,
       skills: extractSkills(text)
     };
 
-    data.channel = detectApplicationChannel(
+    data.channel = detectChannel(
       text,
       contacts,
-      data.link
+      link
     );
 
-    setField('analysis-company', data.company);
-    setField('analysis-position', data.position);
-    setField('analysis-location', data.location);
+    const location = normalizeText(data.location);
 
-    const region = data.location.toLowerCase().includes('jakarta')
+    const region = /jakarta/i.test(location)
       ? 'JAKARTA'
-      : data.location.toLowerCase().includes('karawang')
+      : /karawang/i.test(location)
         ? 'KARAWANG'
-        : data.location
+        : location
           ? 'OTHER'
           : '';
 
-    setField('analysis-region', region);
-    setField('analysis-language', data.language);
-    setField('analysis-experience', data.experience);
-    setField('analysis-education', data.education);
-    setField('analysis-channel', data.channel);
+    data.region = region;
 
-    setField(
+    // Populate all fields BEFORE triggering the matcher.
+
+    setValue('analysis-company', data.company);
+    setValue('analysis-position', data.position);
+    setValue('analysis-location', data.location);
+    setValue('analysis-region', region);
+    setValue('analysis-language', data.language);
+    setValue('analysis-experience', data.experience);
+    setValue('analysis-education', data.education);
+    setValue('analysis-channel', data.channel);
+
+    setValue(
       'analysis-emails',
       contacts.valid.join('\n')
     );
 
-    setField(
+    setValue(
       'analysis-suspects',
       contacts.suspicious.join('\n')
     );
 
-    setField(
-      'analysis-apply-link',
-      data.link
-    );
+    setValue('analysis-apply-link', link);
 
-    // Render skills.
-    const skillBox = $('analysis-skills');
+    renderSkills(data.skills);
 
-    skillBox.replaceChildren();
-
-    if (data.skills.length) {
-      data.skills.forEach(skill => {
-        const tag = document.createElement('span');
-        tag.className = 'skill-tag';
-        tag.textContent = skill;
-        skillBox.appendChild(tag);
-      });
-    } else {
-      const message = document.createElement('span');
-      message.className = 'analysis-help';
-      message.textContent = 'No specific skills detected.';
-      skillBox.appendChild(message);
-    }
-
-    // Reset manual verification after each new analysis.
-    $('verify-contacts').checked = false;
+    get('verify-contacts').checked = false;
 
     window.PMD_EXTRACTION_WARNINGS =
-      buildExtractionWarnings(data);
+      buildWarnings(data);
 
-    // Show analysis panel.
-    el.analysisPanel.classList.remove('hidden');
+    get('analysis-panel').classList.remove('hidden');
 
-    // IMPORTANT:
-    // Notify CV Matcher only AFTER all fields have been populated.
+    // KEY: matcher is called only after the fields are populated.
     document.dispatchEvent(
       new CustomEvent('pmd:vacancy-extracted', {
-        detail: {
-          ...data,
-          text: text,
-          region: region
-        }
+        detail: data
       })
     );
 
-    el.analysisPanel.scrollIntoView({
+    console.log(
+      'PMD EXTRACTION COMPLETED',
+      data
+    );
+
+    showToast(
+      'Vacancy extraction completed.'
+    );
+
+    get('analysis-panel').scrollIntoView({
       behavior: 'smooth',
       block: 'start'
     });
-
-    showToast(
-      'Ekstraksi informasi selesai. Silakan tinjau hasilnya.'
-    );
   }
 
-  // ==================================================
-  // 21. ANALYZE BUTTONS
-  // ==================================================
+  // =====================================================
+  // CONTACT VERIFICATION
+  // =====================================================
 
-  el.analyzeDetails.addEventListener(
-    'click',
-    renderVacancyExtraction
-  );
+  function bindContactVerification() {
+    const checkbox = get('verify-contacts');
 
-  if (el.reanalyze) {
-    el.reanalyze.addEventListener(
-      'click',
-      renderVacancyExtraction
-    );
-  }
-
-  // ==================================================
-  // 22. CONTACT VERIFICATION
-  // ==================================================
-
-  $('verify-contacts').addEventListener(
-    'change',
-    event => {
-
+    checkbox.addEventListener('change', event => {
       if (!event.target.checked) return;
 
-      const addresses = $('analysis-emails').value
+      const addresses = get('analysis-emails')
+        .value
         .split(/[\n;,]+/)
         .map(x => x.trim())
         .filter(Boolean);
 
-      const suspects = $('analysis-suspects')
+      const suspects = get('analysis-suspects')
         .value
         .trim();
 
@@ -1191,110 +1324,124 @@ document.addEventListener('DOMContentLoaded', () => {
         event.target.checked = false;
 
         showToast(
-          'Koreksi email mencurigakan terlebih dahulu.'
+          'Correct suspicious contact information first.'
         );
 
         return;
       }
 
       if (
-        $('analysis-channel').value === 'EMAIL' &&
-        !addresses.length
+        get('analysis-channel').value === 'EMAIL' &&
+        addresses.length === 0
       ) {
         event.target.checked = false;
 
         showToast(
-          'Belum ada email valid untuk diverifikasi.'
+          'No valid email address is available.'
         );
 
         return;
       }
 
       showToast(
-        'Kontak dikonfirmasi untuk sesi ini. Belum ada email dikirim.'
+        'Contact information confirmed for this session. No email sent.'
       );
-
-    }
-  );
-
-  // ==================================================
-  // 23. NAVIGATION
-  // ==================================================
-
-  const sectionNames = {
-    dashboard: 'Dashboard',
-    'new-application': 'New Application',
-    'cv-manager': 'CV Management',
-    tracker: 'Application Tracker',
-    settings: 'Settings'
-  };
-
-  function goToUpload() {
-    el.uploadSection.scrollIntoView({
-      behavior: 'smooth',
-      block: 'center'
     });
-
-    showToast(
-      'Silakan upload poster lowongan kerja.'
-    );
   }
 
-  document.querySelectorAll('.nav-item').forEach(item => {
+  // =====================================================
+  // NAVIGATION
+  // =====================================================
 
-    item.addEventListener('click', () => {
+  function bindNavigation() {
+    const names = {
+      dashboard: 'Dashboard',
+      'new-application': 'New Application',
+      'cv-manager': 'CV Management',
+      tracker: 'Application Tracker',
+      settings: 'Settings'
+    };
 
-      document.querySelectorAll('.nav-item')
-        .forEach(nav => nav.classList.remove('active'));
+    function goToUpload() {
+      get('upload-section').scrollIntoView({
+        behavior: 'smooth',
+        block: 'center'
+      });
 
-      item.classList.add('active');
+      showToast('Upload your job vacancy.');
+    }
 
-      const section = item.dataset.section;
-      const label = sectionNames[section] || 'Dashboard';
+    document.querySelectorAll('.nav-item').forEach(item => {
+      item.addEventListener('click', () => {
+        document.querySelectorAll('.nav-item')
+          .forEach(nav => nav.classList.remove('active'));
 
-      $('page-title').textContent = label;
-      $('breadcrumb').textContent = label;
+        item.classList.add('active');
 
-      if (section === 'new-application') {
-        goToUpload();
+        const section = item.dataset.section;
+        const label = names[section] || 'Dashboard';
 
-      } else if (section === 'tracker') {
-        el.history.scrollIntoView({
-          behavior: 'smooth'
-        });
+        if (get('page-title')) {
+          get('page-title').textContent = label;
+        }
 
-      } else if (section === 'dashboard') {
-        window.scrollTo({
-          top: 0,
-          behavior: 'smooth'
-        });
+        if (get('breadcrumb')) {
+          get('breadcrumb').textContent = label;
+        }
 
-      } else {
-        showToast(
-          label + ' akan diaktifkan pada tahap berikutnya.'
-        );
-      }
+        if (section === 'new-application') {
+          goToUpload();
+        } else if (section === 'tracker') {
+          get('history-section').scrollIntoView({
+            behavior: 'smooth'
+          });
+        } else if (section === 'dashboard') {
+          window.scrollTo({
+            top: 0,
+            behavior: 'smooth'
+          });
+        } else {
+          showToast(
+            label + ' will be activated in a later stage.'
+          );
+        }
+      });
     });
-  });
 
-  $('new-application-btn').addEventListener(
-    'click',
-    goToUpload
-  );
+    if (get('new-application-btn')) {
+      get('new-application-btn').addEventListener(
+        'click',
+        goToUpload
+      );
+    }
 
-  $('start-applying-btn').addEventListener(
-    'click',
-    goToUpload
-  );
+    if (get('start-applying-btn')) {
+      get('start-applying-btn').addEventListener(
+        'click',
+        goToUpload
+      );
+    }
 
-  $('view-all-btn').addEventListener(
-    'click',
-    () => showToast(
-      'Application Tracker belum terhubung ke database.'
-    )
-  );
+    if (get('view-all-btn')) {
+      get('view-all-btn').addEventListener('click', () => {
+        showToast(
+          'Application Tracker is not connected to a database yet.'
+        );
+      });
+    }
+  }
 
-  console.log(
-    'PMD Job Application Assistant v1.4.1 ready.'
-  );
-});
+  // =====================================================
+  // START
+  // =====================================================
+
+  if (document.readyState === 'loading') {
+    document.addEventListener(
+      'DOMContentLoaded',
+      initialize
+    );
+  } else {
+    initialize();
+  }
+
+})();
