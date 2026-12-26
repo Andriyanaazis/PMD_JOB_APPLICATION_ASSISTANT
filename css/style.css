@@ -1,828 +1,1378 @@
 
-:root {
-  --primary: #2457d6;
-  --primary-dark: #1945b4;
-  --bg: #f5f7fb;
-  --white: #ffffff;
-  --text: #182230;
-  --muted: #7c8798;
-  --border: #e8edf3;
-  --green: #16a36a;
-  --orange: #d88924;
-  --purple: #8156c9;
-  --sidebar-width: 255px;
-}
-
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-}
-
-body {
-  font-family: Arial, sans-serif;
-  background: var(--bg);
-  color: var(--text);
-  font-size: 14px;
-}
-
-button {
-  font-family: inherit;
-  cursor: pointer;
-}
-
-.app-layout {
-  display: flex;
-  min-height: 100vh;
-}
-
-/* SIDEBAR */
-
-.sidebar {
-  width: var(--sidebar-width);
-  height: 100vh;
-  background: #fff;
-  border-right: 1px solid var(--border);
-  position: fixed;
-  top: 0;
-  left: 0;
-  display: flex;
-  flex-direction: column;
-  padding: 28px 18px 18px;
-  z-index: 10;
-}
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 0 10px;
-  margin-bottom: 55px;
-}
-
-.brand-logo {
-  width: 43px;
-  height: 43px;
-  border-radius: 13px;
-  display: grid;
-  place-items: center;
-  color: #fff;
-  font-size: 24px;
-  font-weight: bold;
-  background: linear-gradient(135deg, #3775ec, #1743ae);
-}
-
-.brand h2 {
-  font-size: 21px;
-  letter-spacing: 1px;
-}
-
-.brand span {
-  color: var(--muted);
-  font-size: 9px;
-  letter-spacing: 1.7px;
-  font-weight: bold;
-}
-
-.sidebar-label {
-  color: #9aa3b2;
-  font-size: 10px;
-  font-weight: bold;
-  letter-spacing: 1.3px;
-  padding: 0 12px;
-  margin: 8px 0 12px;
-}
-
-.navigation {
-  display: grid;
-  gap: 7px;
-  margin-bottom: 32px;
-}
-
-.nav-item {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  height: 45px;
-  padding: 0 13px;
-  color: #687589;
-  background: transparent;
-  border: 0;
-  border-radius: 9px;
-  font-size: 13px;
-  text-align: left;
-  transition: 0.2s;
-}
-
-.nav-item:hover {
-  background: #f1f5ff;
-  color: var(--primary);
-}
-
-.nav-item.active {
-  color: var(--primary);
-  background: #edf3ff;
-  font-weight: bold;
-}
-
-.nav-icon {
-  width: 20px;
-  text-align: center;
-  font-size: 18px;
-}
-
-.sidebar-bottom {
-  margin-top: auto;
-  border-top: 1px solid var(--border);
-  padding: 20px 5px 5px;
-  display: flex;
-  align-items: center;
-  gap: 11px;
-}
-
-.profile-avatar {
-  width: 37px;
-  height: 37px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: #e8efff;
-  color: var(--primary);
-  font-weight: bold;
-}
-
-.profile-info {
-  display: grid;
-  gap: 4px;
-}
-
-.profile-info strong {
-  font-size: 12px;
-}
-
-.profile-info span {
-  font-size: 10px;
-  color: var(--muted);
-}
-
-/* MAIN CONTENT */
-
-.main-content {
-  width: calc(100% - var(--sidebar-width));
-  margin-left: var(--sidebar-width);
-  min-height: 100vh;
-}
-
-.topbar {
-  min-height: 145px;
-  padding: 32px 38px;
-  background: #fff;
-  border-bottom: 1px solid var(--border);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 20px;
-}
-
-.breadcrumb {
-  color: var(--muted);
-  font-size: 11px;
-  margin-bottom: 12px;
-}
-
-.breadcrumb strong {
-  color: var(--primary);
-}
-
-.topbar h1 {
-  font-size: 25px;
-  margin-bottom: 7px;
-}
-
-.topbar p,
-.panel-heading p {
-  color: var(--muted);
-  font-size: 12px;
-}
-
-/* BUTTONS */
-
-.primary-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  background: var(--primary);
-  color: #fff;
-  border: none;
-  padding: 12px 18px;
-  border-radius: 8px;
-  font-size: 12px;
-  font-weight: bold;
-  transition: 0.2s;
-}
-
-.primary-button:hover:not(:disabled) {
-  background: var(--primary-dark);
-  transform: translateY(-1px);
-}
-
-.primary-button:disabled {
-  background: #a9bce7;
-  cursor: not-allowed;
-}
-
-.secondary-button {
-  background: #fff;
-  border: 1px solid var(--border);
-  padding: 9px 13px;
-  border-radius: 7px;
-  font-size: 11px;
-  color: #536176;
-}
-
-.text-button {
-  background: none;
-  border: none;
-  color: var(--primary);
-  font-weight: bold;
-  font-size: 12px;
-}
-
-/* CONTENT */
-
-.content-wrapper {
-  padding: 30px 38px;
-  max-width: 1550px;
-  margin: auto;
-}
-
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 18px;
-  margin-bottom: 25px;
-}
-
-.stat-card,
-.panel {
-  background: var(--white);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-}
-
-.stat-card {
-  padding: 21px;
-}
-
-.stat-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  color: #697588;
-  font-size: 11px;
-  font-weight: bold;
-}
-
-.stat-icon {
-  width: 33px;
-  height: 33px;
-  border-radius: 9px;
-  display: grid;
-  place-items: center;
-  font-weight: bold;
-  font-size: 13px;
-}
-
-.blue {
-  background: #edf3ff;
-  color: var(--primary);
-}
-
-.green {
-  background: #e8f7ef;
-  color: var(--green);
-}
-
-.orange {
-  background: #fff4e6;
-  color: var(--orange);
-}
-
-.purple {
-  background: #f3edff;
-  color: var(--purple);
-}
-
-.stat-number {
-  font-size: 29px;
-  font-weight: bold;
-  margin: 18px 0 6px;
-}
-
-.stat-number small {
-  font-size: 14px;
-  color: var(--muted);
-}
-
-.stat-description {
-  color: var(--muted);
-  font-size: 10px;
-}
-
-/* PANELS */
-
-.main-grid {
-  display: grid;
-  grid-template-columns: 1.15fr 0.85fr;
-  gap: 20px;
-  margin-bottom: 23px;
-}
-
-.panel {
-  padding: 24px;
-}
-
-.panel-heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 23px;
-}
-
-.panel-heading h2 {
-  font-size: 16px;
-  margin-bottom: 7px;
-}
-
-.step-label {
-  background: #edf3ff;
-  color: var(--primary);
-  padding: 7px 10px;
-  border-radius: 5px;
-  font-size: 9px;
-  font-weight: bold;
-}
-
-/* UPLOAD */
-
-.upload-area {
-  min-height: 190px;
-  background: #fafcff;
-  border: 1.5px dashed #c8d5ec;
-  border-radius: 11px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  cursor: pointer;
-  transition: 0.2s;
-  padding: 20px;
-  text-align: center;
-}
-
-.upload-area:hover,
-.upload-area.drag-active {
-  border-color: var(--primary);
-  background: #f0f5ff;
-}
-
-.upload-icon {
-  width: 43px;
-  height: 43px;
-  border-radius: 12px;
-  background: #eaf0ff;
-  color: var(--primary);
-  font-size: 25px;
-  display: grid;
-  place-items: center;
-  margin-bottom: 13px;
-}
-
-.upload-area h3 {
-  font-size: 13px;
-  margin-bottom: 8px;
-}
-
-.upload-area p {
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.upload-area p span {
-  color: var(--primary);
-  font-weight: bold;
-}
-
-.upload-area small {
-  color: #a0a9b6;
-  font-size: 9px;
-  margin-top: 12px;
-}
-
-.file-preview {
-  margin-top: 14px;
-  padding: 11px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.file-symbol {
-  background: #fff1e9;
-  color: #df6c35;
-  padding: 9px;
-  border-radius: 6px;
-  font-size: 9px;
-  font-weight: bold;
-}
-
-.file-details {
-  display: grid;
-  gap: 4px;
-  flex: 1;
-  min-width: 0;
-}
-
-.file-details strong {
-  font-size: 11px;
-  overflow-wrap: anywhere;
-}
-
-.file-details span {
-  color: var(--muted);
-  font-size: 9px;
-}
-
-.remove-button {
-  background: none;
-  border: none;
-  color: #c44;
-  font-size: 21px;
-  padding: 4px 8px;
-}
-
-.hidden {
-  display: none !important;
-}
-
-.process-note {
-  display: flex;
-  gap: 7px;
-  color: var(--muted);
-  font-size: 10px;
-  margin-top: 17px;
-  line-height: 1.5;
-}
-
-/* OVERVIEW */
-
-.overview-panel {
-  display: flex;
-  flex-direction: column;
-}
-
-.overview-item {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  padding: 14px 0;
-  border-bottom: 1px solid var(--border);
-}
-
-.overview-item > div:nth-child(2) {
-  flex: 1;
-  display: grid;
-  gap: 5px;
-  min-width: 0;
-}
-
-.overview-item strong {
-  font-size: 11px;
-}
-
-.overview-item span {
-  color: var(--muted);
-  font-size: 9px;
-}
-
-.overview-icon {
-  width: 36px;
-  height: 36px;
-  display: grid;
-  place-items: center;
-  border-radius: 9px;
-  font-size: 10px;
-  font-weight: bold;
-}
-
-.status-pill {
-  color: #66748a !important;
-  background: #f1f3f7;
-  padding: 5px 8px;
-  border-radius: 20px;
-  white-space: nowrap;
-}
-
-.status-pill.success {
-  color: var(--green) !important;
-  background: #e9f8f0;
-}
-
-.daily-limit-card {
-  margin-top: auto;
-  background: #f8faff;
-  border: 1px solid #edf1f8;
-  padding: 15px;
-  border-radius: 9px;
-}
-
-.daily-limit-heading {
-  display: flex;
-  justify-content: space-between;
-  font-size: 11px;
-}
-
-.daily-limit-heading strong:last-child {
-  color: var(--primary);
-}
-
-.daily-limit-card p,
-.daily-limit-card small {
-  color: var(--muted);
-  font-size: 9px;
-  margin-top: 7px;
-}
-
-/* PROGRESS */
-
-.limit-track {
-  width: 100%;
-  height: 6px;
-  background: #e9edf5;
-  border-radius: 10px;
-  overflow: hidden;
-  margin-top: 13px;
-}
-
-.limit-fill {
-  width: 0;
-  height: 100%;
-  background: var(--primary);
-  border-radius: 10px;
-}
-
-/* OCR PANEL */
-
-.ocr-result-panel {
-  margin-bottom: 23px;
-}
-
-.ocr-status-box {
-  background: #f5f8ff;
-  border: 1px solid #e5ebfa;
-  border-radius: 9px;
-  padding: 14px;
-  margin-bottom: 18px;
-  color: #536176;
-  font-size: 11px;
-  line-height: 1.5;
-}
-
-.ocr-progress-track {
-  width: 100%;
-  height: 8px;
-  border-radius: 20px;
-  background: #e1e8f5;
-  overflow: hidden;
-  margin-top: 12px;
-}
-
-#ocr-progress-fill {
-  width: 0;
-  height: 100%;
-  border-radius: 20px;
-  background: var(--primary);
-  transition: width 0.2s ease;
-}
-
-.ocr-label {
-  display: block;
-  font-size: 12px;
-  font-weight: bold;
-  margin-bottom: 9px;
-}
-
-.ocr-textarea {
-  width: 100%;
-  min-height: 280px;
-  padding: 15px;
-  border: 1px solid #dce3ef;
-  border-radius: 9px;
-  background: #fcfdff;
-  color: var(--text);
-  font-family: Arial, sans-serif;
-  font-size: 13px;
-  line-height: 1.6;
-  resize: vertical;
-  outline: none;
-}
-
-.ocr-textarea:focus {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 2px rgba(36, 87, 214, 0.08);
-}
-
-.ocr-result-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  margin-top: 12px;
-}
-
-.ocr-result-footer span {
-  color: var(--muted);
-  font-size: 10px;
-}
-
-.ocr-note {
-  margin-top: 13px;
-  color: #8a94a5;
-  font-size: 10px;
-  line-height: 1.6;
-}
-
-/* HISTORY */
-
-.history-panel {
-  margin-bottom: 25px;
-}
-
-.history-heading {
-  align-items: center;
-}
-
-.empty-state {
-  text-align: center;
-  padding: 35px 15px;
-}
-
-.empty-icon {
-  margin: auto auto 15px;
-  width: 48px;
-  height: 48px;
-  background: #f1f5fc;
-  color: #9aabc2;
-  border-radius: 13px;
-  display: grid;
-  place-items: center;
-  font-size: 23px;
-}
-
-.empty-state h3 {
-  font-size: 13px;
-  margin-bottom: 8px;
-}
-
-.empty-state p {
-  color: var(--muted);
-  font-size: 11px;
-  margin-bottom: 18px;
-}
-
-/* FOOTER */
-
-.footer {
-  display: flex;
-  justify-content: space-between;
-  gap: 15px;
-  color: #9aa4b3;
-  font-size: 10px;
-  padding: 15px 2px;
-}
-
-/* TOAST */
-
-.toast {
-  position: fixed;
-  bottom: 25px;
-  right: 25px;
-  background: #1c2a40;
-  color: #fff;
-  padding: 14px 20px;
-  border-radius: 9px;
-  font-size: 12px;
-  opacity: 0;
-  transform: translateY(12px);
-  transition: 0.25s;
-  pointer-events: none;
-  z-index: 99;
-  max-width: calc(100vw - 40px);
-  line-height: 1.5;
-}
-
-.toast.show {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-/* RESPONSIVE */
-
-@media (max-width: 1100px) {
-  .stats-grid {
-    grid-template-columns: repeat(2, 1fr);
+/**
+ * PMD_JOB_APPLICATION_ASSISTANT
+ * OCR ENGINE VERSION 1.2.0
+ *
+ * Features:
+ * - JPG / JPEG / PNG OCR
+ * - Digital PDF extraction
+ * - Scanned PDF OCR
+ * - Image upscaling
+ * - Contrast enhancement
+ * - Grayscale preprocessing
+ * - Multiple OCR segmentation modes
+ * - Confidence-based result selection
+ * - Indonesian and English
+ */
+
+document.addEventListener('DOMContentLoaded', () => {
+
+  'use strict';
+
+  // ==========================================
+  // 1. CONFIGURATION
+  // ==========================================
+
+  const CONFIG = {
+    MAX_FILE_SIZE: 10 * 1024 * 1024,
+    MAX_PDF_PAGES: 5,
+    DAILY_EMAIL_LIMIT: 30,
+
+    OCR_LANGUAGE: 'eng+ind',
+
+    MAX_IMAGE_DIMENSION: 2600,
+    IMAGE_SCALE: 3,
+
+    TESSERACT_WORKER:
+      'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',
+
+    TESSERACT_CORE:
+      'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.0.0',
+
+    TESSERACT_LANG:
+      'https://tessdata.projectnaptha.com/4.0.0'
+  };
+
+
+  // ==========================================
+  // 2. DOM ELEMENTS
+  // ==========================================
+
+  const el = {
+    fileInput: document.getElementById('vacancy-file'),
+    filePreview: document.getElementById('file-preview'),
+    fileName: document.getElementById('file-name'),
+    fileSize: document.getElementById('file-size'),
+    uploadArea: document.getElementById('upload-area'),
+
+    analyzeButton: document.getElementById('analyze-btn'),
+    removeButton: document.getElementById('remove-file'),
+
+    resultPanel: document.getElementById('ocr-result-panel'),
+    ocrStatus: document.getElementById('ocr-status'),
+    ocrProgress: document.getElementById('ocr-progress-fill'),
+    ocrText: document.getElementById('ocr-text'),
+    ocrMeta: document.getElementById('ocr-meta'),
+    copyButton: document.getElementById('copy-ocr-btn'),
+
+    toast: document.getElementById('toast'),
+
+    pageTitle: document.getElementById('page-title'),
+    breadcrumb: document.getElementById('breadcrumb'),
+
+    newApplicationButton:
+      document.getElementById('new-application-btn'),
+
+    startApplyingButton:
+      document.getElementById('start-applying-btn'),
+
+    viewAllButton:
+      document.getElementById('view-all-btn'),
+
+    historySection:
+      document.getElementById('history-section'),
+
+    uploadSection:
+      document.getElementById('upload-section')
+  };
+
+
+  // ==========================================
+  // 3. APPLICATION STATE
+  // ==========================================
+
+  let selectedFile = null;
+  let isProcessing = false;
+  let ocrWorker = null;
+
+  let currentPage = 1;
+  let totalPages = 1;
+  let activePass = 0;
+  let totalPasses = 3;
+
+
+  // ==========================================
+  // 4. UTILITIES
+  // ==========================================
+
+  function showToast(message) {
+
+    el.toast.textContent = message;
+    el.toast.classList.add('show');
+
+    clearTimeout(showToast.timer);
+
+    showToast.timer = setTimeout(() => {
+      el.toast.classList.remove('show');
+    }, 3500);
+
   }
 
-  .main-grid {
-    grid-template-columns: 1fr;
-  }
-}
 
-@media (max-width: 700px) {
-  :root {
-    --sidebar-width: 0px;
-  }
+  function formatFileSize(bytes) {
 
-  .sidebar {
-    display: none;
-  }
+    if (bytes < 1024) return bytes + ' B';
 
-  .main-content {
-    width: 100%;
-    margin-left: 0;
+    if (bytes < 1024 * 1024) {
+      return (bytes / 1024).toFixed(1) + ' KB';
+    }
+
+    return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+
   }
 
-  .topbar {
-    padding: 23px 18px;
-    align-items: flex-start;
+
+  function updateStatus(message, progress = null) {
+
+    el.ocrStatus.textContent = message;
+
+    if (progress !== null) {
+      el.ocrProgress.style.width =
+        Math.max(0, Math.min(100, progress)) + '%';
+    }
+
   }
 
-  .topbar h1 {
-    font-size: 20px;
+
+  function resetOcr() {
+
+    el.resultPanel.classList.add('hidden');
+    el.ocrText.value = '';
+    el.ocrMeta.textContent = 'No text extracted';
+
+    updateStatus('Waiting for OCR process...', 0);
+
   }
 
-  .topbar p {
-    line-height: 1.5;
+
+  function cleanOcrText(text) {
+
+    return String(text || '')
+      .replace(/\r/g, '\n')
+      .replace(/[ \t]+\n/g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .replace(/[ \t]{2,}/g, ' ')
+      .trim();
+
   }
 
-  .topbar > .primary-button {
-    padding: 10px;
-    font-size: 10px;
-    white-space: nowrap;
+
+  // ==========================================
+  // 5. FILE VALIDATION
+  // ==========================================
+
+  function validateFile(file) {
+
+    if (!file) {
+      return {
+        valid: false,
+        message: 'File belum dipilih.'
+      };
+    }
+
+    const extension = file.name
+      .split('.')
+      .pop()
+      .toLowerCase();
+
+    if (!['jpg', 'jpeg', 'png', 'pdf'].includes(extension)) {
+      return {
+        valid: false,
+        message: 'Gunakan JPG, JPEG, PNG, atau PDF.'
+      };
+    }
+
+    if (file.size === 0) {
+      return {
+        valid: false,
+        message: 'File kosong.'
+      };
+    }
+
+    if (file.size > CONFIG.MAX_FILE_SIZE) {
+      return {
+        valid: false,
+        message: 'Ukuran file maksimal 10 MB.'
+      };
+    }
+
+    return {
+      valid: true,
+      extension
+    };
+
   }
 
-  .content-wrapper {
-    padding: 20px 15px;
+
+  // ==========================================
+  // 6. SELECT FILE
+  // ==========================================
+
+  function selectFile(file) {
+
+    if (isProcessing) {
+      showToast('OCR sedang berjalan.');
+      return;
+    }
+
+    const check = validateFile(file);
+
+    if (!check.valid) {
+      showToast(check.message);
+      return;
+    }
+
+    selectedFile = file;
+
+    el.fileName.textContent = file.name;
+    el.fileSize.textContent = formatFileSize(file.size);
+
+    el.filePreview.classList.remove('hidden');
+    el.analyzeButton.disabled = false;
+
+    el.analyzeButton.textContent =
+      'Analyze Job Vacancy →';
+
+    resetOcr();
+
+    showToast('File berhasil dipilih.');
+
   }
 
-  .stats-grid {
-    gap: 10px;
+
+  el.fileInput.addEventListener('change', event => {
+
+    const file = event.target.files[0];
+
+    if (file) selectFile(file);
+
+  });
+
+
+  // ==========================================
+  // 7. DRAG AND DROP
+  // ==========================================
+
+  el.uploadArea.addEventListener('dragover', event => {
+
+    event.preventDefault();
+
+    el.uploadArea.classList.add('drag-active');
+
+  });
+
+
+  el.uploadArea.addEventListener('dragleave', () => {
+
+    el.uploadArea.classList.remove('drag-active');
+
+  });
+
+
+  el.uploadArea.addEventListener('drop', event => {
+
+    event.preventDefault();
+
+    el.uploadArea.classList.remove('drag-active');
+
+    const file = event.dataTransfer.files[0];
+
+    if (file) selectFile(file);
+
+  });
+
+
+  // ==========================================
+  // 8. REMOVE FILE
+  // ==========================================
+
+  el.removeButton.addEventListener('click', () => {
+
+    if (isProcessing) {
+      showToast('Tunggu proses OCR selesai.');
+      return;
+    }
+
+    selectedFile = null;
+
+    el.fileInput.value = '';
+    el.filePreview.classList.add('hidden');
+    el.analyzeButton.disabled = true;
+
+    resetOcr();
+
+    showToast('File berhasil dihapus.');
+
+  });
+
+
+  // ==========================================
+  // 9. TESSERACT WORKER
+  // ==========================================
+
+  async function createOcrWorker() {
+
+    if (ocrWorker) return ocrWorker;
+
+    if (!window.Tesseract) {
+      throw new Error(
+        'Tesseract.js tidak tersedia. Periksa koneksi internet.'
+      );
+    }
+
+    updateStatus(
+      'Initializing OCR engine and language data...',
+      0
+    );
+
+    ocrWorker = await Tesseract.createWorker(
+      CONFIG.OCR_LANGUAGE,
+      1,
+      {
+        workerPath: CONFIG.TESSERACT_WORKER,
+        corePath: CONFIG.TESSERACT_CORE,
+        langPath: CONFIG.TESSERACT_LANG,
+
+        logger: message => {
+
+          if (message.status === 'recognizing text') {
+
+            const localProgress =
+              message.progress || 0;
+
+            const pageProgress =
+              (currentPage - 1) / totalPages;
+
+            const passProgress =
+              (activePass + localProgress) / totalPasses;
+
+            const totalProgress =
+              (
+                pageProgress +
+                passProgress / totalPages
+              ) * 100;
+
+            updateStatus(
+              'Recognizing page ' +
+              currentPage +
+              ' of ' +
+              totalPages +
+              ' · OCR pass ' +
+              (activePass + 1) +
+              ' of ' +
+              totalPasses,
+              totalProgress
+            );
+
+          } else if (message.status) {
+
+            updateStatus(
+              'OCR Engine: ' + message.status
+            );
+
+          }
+
+        }
+
+      }
+    );
+
+    return ocrWorker;
+
   }
 
-  .stat-card {
-    padding: 15px;
+
+  // ==========================================
+  // 10. IMAGE PREPROCESSING
+  // ==========================================
+
+  function prepareImageVariants(sourceCanvas) {
+
+    const sourceWidth = sourceCanvas.width;
+    const sourceHeight = sourceCanvas.height;
+
+    const maxDimension = Math.max(
+      sourceWidth,
+      sourceHeight
+    );
+
+    const scale = Math.min(
+      CONFIG.IMAGE_SCALE,
+      CONFIG.MAX_IMAGE_DIMENSION / maxDimension
+    );
+
+    const width = Math.max(
+      1,
+      Math.round(sourceWidth * scale)
+    );
+
+    const height = Math.max(
+      1,
+      Math.round(sourceHeight * scale)
+    );
+
+
+    // Variant A: Enlarged color image
+
+    const colorCanvas = document.createElement('canvas');
+
+    colorCanvas.width = width;
+    colorCanvas.height = height;
+
+    const colorContext = colorCanvas.getContext('2d');
+
+    colorContext.imageSmoothingEnabled = true;
+    colorContext.imageSmoothingQuality = 'high';
+
+    colorContext.filter = 'contrast(1.12)';
+
+    colorContext.drawImage(
+      sourceCanvas,
+      0,
+      0,
+      width,
+      height
+    );
+
+    colorContext.filter = 'none';
+
+
+    // Variant B: Grayscale with enhanced contrast
+
+    const grayCanvas = document.createElement('canvas');
+
+    grayCanvas.width = width;
+    grayCanvas.height = height;
+
+    const grayContext = grayCanvas.getContext('2d', {
+      willReadFrequently: true
+    });
+
+    grayContext.drawImage(
+      colorCanvas,
+      0,
+      0
+    );
+
+    const imageData = grayContext.getImageData(
+      0,
+      0,
+      width,
+      height
+    );
+
+    const pixels = imageData.data;
+
+    const contrast = 1.35;
+
+    for (let i = 0; i < pixels.length; i += 4) {
+
+      const r = pixels[i];
+      const g = pixels[i + 1];
+      const b = pixels[i + 2];
+
+      const gray =
+        0.299 * r +
+        0.587 * g +
+        0.114 * b;
+
+      const adjusted = Math.max(
+        0,
+        Math.min(
+          255,
+          (gray - 128) * contrast + 128
+        )
+      );
+
+      pixels[i] = adjusted;
+      pixels[i + 1] = adjusted;
+      pixels[i + 2] = adjusted;
+
+    }
+
+    grayContext.putImageData(
+      imageData,
+      0,
+      0
+    );
+
+
+    // Variant C: High-contrast black and white
+
+    const thresholdCanvas =
+      document.createElement('canvas');
+
+    thresholdCanvas.width = width;
+    thresholdCanvas.height = height;
+
+    const thresholdContext =
+      thresholdCanvas.getContext('2d', {
+        willReadFrequently: true
+      });
+
+    const thresholdData =
+      grayContext.getImageData(
+        0,
+        0,
+        width,
+        height
+      );
+
+    const thresholdPixels = thresholdData.data;
+
+    for (let i = 0; i < thresholdPixels.length; i += 4) {
+
+      const value = thresholdPixels[i];
+
+      const result = value > 185 ? 255 : 0;
+
+      thresholdPixels[i] = result;
+      thresholdPixels[i + 1] = result;
+      thresholdPixels[i + 2] = result;
+
+    }
+
+    thresholdContext.putImageData(
+      thresholdData,
+      0,
+      0
+    );
+
+
+    return {
+      color: colorCanvas,
+      gray: grayCanvas,
+      threshold: thresholdCanvas
+    };
+
   }
 
-  .stat-number {
-    font-size: 25px;
+
+  async function imageFileToCanvas(file) {
+
+    const bitmap = await createImageBitmap(file);
+
+    const canvas = document.createElement('canvas');
+
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+
+    const context = canvas.getContext('2d');
+
+    context.drawImage(bitmap, 0, 0);
+
+    bitmap.close();
+
+    return canvas;
+
   }
 
-  .panel {
-    padding: 17px;
+
+  // ==========================================
+  // 11. OCR QUALITY SCORING
+  // ==========================================
+
+  function scoreOcrResult(data) {
+
+    const text = cleanOcrText(data.text);
+
+    const confidence = Number(
+      data.confidence || 0
+    );
+
+    const letters = (
+      text.match(/[A-Za-zÀ-ÿ]/g) || []
+    ).length;
+
+    const coverage = Math.min(
+      letters / 500,
+      1
+    ) * 15;
+
+    const garbage = (
+      text.match(/[^A-Za-zÀ-ÿ0-9\s.,:;!?()&@'/-]/g) || []
+    ).length;
+
+    const garbagePenalty = Math.min(
+      garbage / Math.max(text.length, 1) * 100,
+      15
+    );
+
+    const score =
+      confidence * 0.75 +
+      coverage -
+      garbagePenalty;
+
+    return {
+      text: text,
+      confidence: confidence,
+      score: score,
+      characters: text.length
+    };
+
   }
 
-  .overview-item {
-    flex-wrap: wrap;
+
+  // ==========================================
+  // 12. MULTI-PASS OCR
+  // ==========================================
+
+  async function recognizeBestCanvas(sourceCanvas) {
+
+    const worker = await createOcrWorker();
+
+    const variants = prepareImageVariants(
+      sourceCanvas
+    );
+
+    const passes = [
+      {
+        name: 'Color · Sparse Text',
+        canvas: variants.color,
+        psm: 11
+      },
+      {
+        name: 'Grayscale · Sparse Text',
+        canvas: variants.gray,
+        psm: 11
+      },
+      {
+        name: 'Grayscale · Automatic Layout',
+        canvas: variants.gray,
+        psm: 3
+      }
+    ];
+
+    const results = [];
+
+    for (let i = 0; i < passes.length; i++) {
+
+      const pass = passes[i];
+
+      activePass = i;
+
+      updateStatus(
+        'Running ' + pass.name + '...',
+        0
+      );
+
+      await worker.setParameters({
+
+        tessedit_pageseg_mode: pass.psm,
+
+        preserve_interword_spaces: '1',
+
+        user_defined_dpi: '300'
+
+      });
+
+      const result = await worker.recognize(
+        pass.canvas
+      );
+
+      const quality = scoreOcrResult(
+        result.data
+      );
+
+      results.push({
+        pass: pass.name,
+        ...quality
+      });
+
+    }
+
+
+    // Select best result
+
+    results.sort((a, b) => {
+      return b.score - a.score;
+    });
+
+    // Release temporary canvases
+
+    Object.values(variants).forEach(canvas => {
+      canvas.width = 0;
+      canvas.height = 0;
+    });
+
+    return {
+      best: results[0],
+      alternatives: results
+    };
+
   }
 
-  .footer {
-    flex-direction: column;
+
+  // ==========================================
+  // 13. IMAGE OCR
+  // ==========================================
+
+  async function processImage(file) {
+
+    currentPage = 1;
+    totalPages = 1;
+
+    const canvas = await imageFileToCanvas(file);
+
+    const result = await recognizeBestCanvas(
+      canvas
+    );
+
+    canvas.width = 0;
+    canvas.height = 0;
+
+    return {
+      ...result.best,
+      alternatives: result.alternatives,
+      sourceType: 'Enhanced Multi-Pass Image OCR',
+      pagesProcessed: 1
+    };
+
   }
 
-  .ocr-textarea {
-    font-size: 12px;
+
+  // ==========================================
+  // 14. PDF DIGITAL TEXT
+  // ==========================================
+
+  async function extractPdfDigitalText(page) {
+
+    const content = await page.getTextContent();
+
+    const text = content.items
+      .map(item => {
+
+        return item.str +
+          (item.hasEOL ? '\n' : ' ');
+
+      })
+      .join('');
+
+    return cleanOcrText(text);
+
   }
 
-  .ocr-result-footer {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-}
 
-@media (max-width: 380px) {
-  .topbar > .primary-button {
-    font-size: 0;
+  // ==========================================
+  // 15. PDF SCANNED PAGE
+  // ==========================================
+
+  async function renderPdfPage(page) {
+
+    const viewport = page.getViewport({
+      scale: 2.2
+    });
+
+    const canvas = document.createElement('canvas');
+
+    canvas.width = Math.ceil(viewport.width);
+
+    canvas.height = Math.ceil(viewport.height);
+
+    const context = canvas.getContext('2d', {
+      willReadFrequently: true
+    });
+
+    await page.render({
+      canvasContext: context,
+      viewport: viewport
+    }).promise;
+
+    return canvas;
+
   }
 
-  .topbar > .primary-button span {
-    font-size: 18px;
+
+  // ==========================================
+  // 16. PDF PROCESSOR
+  // ==========================================
+
+  async function processPdf(file) {
+
+    if (!window.pdfjsLib) {
+
+      throw new Error(
+        'PDF.js tidak berhasil dimuat.'
+      );
+
+    }
+
+    updateStatus('Opening PDF...', 0);
+
+    const buffer = await file.arrayBuffer();
+
+    const pdf = await pdfjsLib.getDocument({
+      data: new Uint8Array(buffer)
+    }).promise;
+
+    const actualPages = pdf.numPages;
+
+    const pagesToProcess = Math.min(
+      actualPages,
+      CONFIG.MAX_PDF_PAGES
+    );
+
+    totalPages = pagesToProcess;
+
+    const pages = [];
+
+    let scannedPages = 0;
+    let digitalPages = 0;
+    let totalConfidence = 0;
+
+    for (
+      let pageNumber = 1;
+      pageNumber <= pagesToProcess;
+      pageNumber++
+    ) {
+
+      currentPage = pageNumber;
+
+      updateStatus(
+        'Reading PDF page ' +
+        pageNumber +
+        ' of ' +
+        pagesToProcess
+      );
+
+      const page = await pdf.getPage(
+        pageNumber
+      );
+
+      const digitalText =
+        await extractPdfDigitalText(page);
+
+      if (
+        digitalText.replace(/\s/g, '').length >= 30
+      ) {
+
+        digitalPages++;
+
+        pages.push(
+          '--- PAGE ' +
+          pageNumber +
+          ' (DIGITAL TEXT) ---\n' +
+          digitalText
+        );
+
+        continue;
+
+      }
+
+
+      // Scanned PDF: render and OCR
+
+      scannedPages++;
+
+      const canvas = await renderPdfPage(page);
+
+      const result = await recognizeBestCanvas(
+        canvas
+      );
+
+      totalConfidence += result.best.confidence;
+
+      pages.push(
+        '--- PAGE ' +
+        pageNumber +
+        ' (SCANNED OCR) ---\n' +
+        result.best.text
+      );
+
+      canvas.width = 0;
+      canvas.height = 0;
+
+    }
+
+
+    let note = '';
+
+    if (actualPages > CONFIG.MAX_PDF_PAGES) {
+
+      note =
+        '\n\nNOTE: PDF contains ' +
+        actualPages +
+        ' pages. Only the first ' +
+        CONFIG.MAX_PDF_PAGES +
+        ' pages were processed.';
+
+    }
+
+
+    return {
+
+      text: pages.join('\n\n') + note,
+
+      confidence: scannedPages
+        ? totalConfidence / scannedPages
+        : 100,
+
+      sourceType: 'PDF Text Extraction + OCR',
+
+      pagesProcessed: pagesToProcess,
+
+      digitalPages: digitalPages,
+
+      scannedPages: scannedPages
+
+    };
+
   }
 
-  .stats-grid {
-    grid-template-columns: 1fr;
+
+  // ==========================================
+  // 17. LANGUAGE DETECTION
+  // ==========================================
+
+  function detectLanguage(text) {
+
+    const value = text.toLowerCase();
+
+    const english = [
+      'requirements',
+      'responsibilities',
+      'qualifications',
+      'experience',
+      'education',
+      'apply now',
+      'job description',
+      'minimum',
+      'preferred',
+      'fresh graduate'
+    ];
+
+    const indonesian = [
+      'persyaratan',
+      'kualifikasi',
+      'pengalaman',
+      'pendidikan',
+      'tanggung jawab',
+      'lowongan kerja',
+      'dibutuhkan',
+      'penempatan',
+      'silakan kirim',
+      'lulusan baru'
+    ];
+
+    let englishScore = 0;
+    let indonesianScore = 0;
+
+    english.forEach(word => {
+      if (value.includes(word)) englishScore++;
+    });
+
+    indonesian.forEach(word => {
+      if (value.includes(word)) indonesianScore++;
+    });
+
+    if (englishScore > indonesianScore) {
+      return 'ENGLISH';
+    }
+
+    if (indonesianScore > englishScore) {
+      return 'INDONESIAN';
+    }
+
+    return 'UNKNOWN';
+
   }
-}
+
+
+  // ==========================================
+  // 18. MAIN ANALYZE FUNCTION
+  // ==========================================
+
+  async function analyzeJobVacancy() {
+
+    if (!selectedFile) {
+      showToast('Upload poster terlebih dahulu.');
+      return;
+    }
+
+    if (isProcessing) return;
+
+    const validation = validateFile(selectedFile);
+
+    if (!validation.valid) {
+      showToast(validation.message);
+      return;
+    }
+
+    isProcessing = true;
+
+    el.analyzeButton.disabled = true;
+    el.removeButton.disabled = true;
+
+    el.analyzeButton.textContent =
+      'Processing OCR...';
+
+    el.resultPanel.classList.remove('hidden');
+
+    el.ocrText.value = '';
+    el.ocrMeta.textContent = 'Processing...';
+
+    updateStatus('Starting OCR engine...', 0);
+
+    try {
+
+      let result;
+
+      if (validation.extension === 'pdf') {
+
+        result = await processPdf(selectedFile);
+
+      } else {
+
+        result = await processImage(selectedFile);
+
+      }
+
+      const extractedText = cleanOcrText(
+        result.text
+      );
+
+      if (extractedText.length < 10) {
+
+        throw new Error(
+          'Teks terlalu sedikit untuk dianalisis.'
+        );
+
+      }
+
+      el.ocrText.value = extractedText;
+
+      const detectedLanguage = detectLanguage(
+        extractedText
+      );
+
+      const confidence = Number(
+        result.confidence || 0
+      );
+
+      const confidenceLabel =
+        confidence >= 80 ? 'Good' :
+        confidence >= 55 ? 'Moderate' :
+        'Low';
+
+      let metadata =
+        result.sourceType +
+        ' · Confidence: ' +
+        confidence.toFixed(1) +
+        '% (' +
+        confidenceLabel +
+        ')';
+
+      if (result.pagesProcessed) {
+        metadata +=
+          ' · ' + result.pagesProcessed + ' pages';
+      }
+
+      if (typeof result.scannedPages === 'number') {
+        metadata +=
+          ' · ' + result.scannedPages + ' scanned';
+      }
+
+      el.ocrMeta.textContent = metadata;
+
+      updateStatus(
+        'OCR completed. Please review and correct the extracted text.',
+        100
+      );
+
+
+      // Display candidate quality results in console
+
+      if (result.alternatives) {
+
+        console.table(
+          result.alternatives.map(item => ({
+            method: item.pass,
+            confidence: item.confidence,
+            score: item.score,
+            characters: item.characters
+          }))
+        );
+
+      }
+
+      console.log('OCR Result:', {
+        file: selectedFile.name,
+        detectedLanguage,
+        confidence,
+        text: extractedText
+      });
+
+      showToast(
+        confidence < 55
+          ? 'OCR selesai, tetapi kualitas pembacaan perlu diperiksa.'
+          : 'OCR berhasil membaca poster!'
+      );
+
+      el.resultPanel.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start'
+      });
+
+    } catch (error) {
+
+      console.error('OCR ERROR:', error);
+
+      updateStatus(
+        'OCR failed: ' + error.message
+      );
+
+      el.ocrMeta.textContent =
+        'Processing failed';
+
+      showToast(
+        'OCR gagal: ' + error.message
+      );
+
+    } finally {
+
+      await cleanupWorker();
+
+      isProcessing = false;
+
+      el.analyzeButton.disabled = false;
+      el.removeButton.disabled = false;
+
+      el.analyzeButton.textContent =
+        'Analyze Job Vacancy →';
+
+    }
+
+  }
+
+
+  // ==========================================
+  // 19. WORKER CLEANUP
+  // ==========================================
+
+  async function cleanupWorker() {
+
+    if (!ocrWorker) return;
+
+    const worker = ocrWorker;
+
+    ocrWorker = null;
+
+    try {
+
+      await worker.terminate();
+
+    } catch (error) {
+
+      console.warn(
+        'Worker cleanup warning:',
+        error
+      );
+
+    }
+
+  }
+
+
+  // ==========================================
+  // 20. COPY OCR TEXT
+  // ==========================================
+
+  el.copyButton.addEventListener(
+    'click',
+    async () => {
+
+      const text = el.ocrText.value;
+
+      if (!text.trim()) {
+
+        showToast(
+          'Tidak ada teks untuk disalin.'
+        );
+
+        return;
+
+      }
+
+      try {
+
+        if (
+          navigator.clipboard &&
+          window.isSecureContext
+        ) {
+
+          await navigator.clipboard.writeText(text);
+
+        } else {
+
+          el.ocrText.select();
+
+          const copied = document.execCommand(
+            'copy'
+          );
+
+          if (!copied) {
+            throw new Error('Copy failed.');
+          }
+
+        }
+
+        showToast('Teks berhasil disalin.');
+
+      } catch (error) {
+
+        console.error(error);
+
+        showToast(
+          'Silakan salin teks secara manual.'
+        );
+
+      }
+
+    }
+  );
+
+
+  // ==========================================
+  // 21. NAVIGATION
+  // ==========================================
+
+  const sectionNames = {
+    dashboard: 'Dashboard',
+    'new-application': 'New Application',
+    'cv-manager': 'CV Management',
+    tracker: 'Application Tracker',
+    settings: 'Settings'
+  };
+
+
+  function goToUpload() {
+
+    el.uploadSection.scrollIntoView({
+      behavior: 'smooth',
+      block: 'center'
+    });
+
+    showToast(
+      'Silakan upload poster lowongan kerja.'
+    );
+
+  }
+
+
+  document.querySelectorAll('.nav-item').forEach(
+    item => {
+
+      item.addEventListener('click', () => {
+
+        document.querySelectorAll('.nav-item')
+          .forEach(nav => {
+            nav.classList.remove('active');
+          });
+
+        item.classList.add('active');
+
+        const section = item.dataset.section;
+
+        const name = sectionNames[section] ||
+          'Dashboard';
+
+        el.pageTitle.textContent = name;
+        el.breadcrumb.textContent = name;
+
+        if (section === 'new-application') {
+
+          goToUpload();
+
+        } else if (section === 'tracker') {
+
+          el.historySection.scrollIntoView({
+            behavior: 'smooth'
+          });
+
+        } else if (section === 'dashboard') {
+
+          window.scrollTo({
+            top: 0,
+            behavior: 'smooth'
+          });
+
+        } else {
+
+          showToast(
+            name + ' akan diaktifkan pada tahap selanjutnya.'
+          );
+
+        }
+
+      });
+
+    }
+  );
+
+
+  // ==========================================
+  // 22. BUTTON ACTIONS
+  // ==========================================
+
+  el.analyzeButton.addEventListener(
+    'click',
+    analyzeJobVacancy
+  );
+
+  el.newApplicationButton.addEventListener(
+    'click',
+    goToUpload
+  );
+
+  el.startApplyingButton.addEventListener(
+    'click',
+    goToUpload
+  );
+
+  el.viewAllButton.addEventListener(
+    'click',
+    () => {
+
+      showToast(
+        'Application Tracker belum terhubung ke database.'
+      );
+
+    }
+  );
+
+
+  // ==========================================
+  // 23. INITIALIZATION
+  // ==========================================
+
+  console.log('====================================');
+
+  console.log(
+    'PMD_JOB_APPLICATION_ASSISTANT'
+  );
+
+  console.log('VERSION: 1.2.0');
+
+  console.log('OCR ENGINE: MULTI-PASS');
+
+  console.log('LANGUAGE: ' + CONFIG.OCR_LANGUAGE);
+
+  console.log('PREPROCESSING: UPSCALE + GRAYSCALE + CONTRAST');
+
+  console.log('SEGMENTATION: PSM 11 + PSM 3');
+
+  console.log('PDF SUPPORT: ENABLED');
+
+  console.log('====================================');
+
+});
